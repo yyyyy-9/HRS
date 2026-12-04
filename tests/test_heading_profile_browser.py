@@ -236,6 +236,121 @@ class HeadingProfile(ManualService):
         exported_html=p.evaluate("()=>ReportStudioProgrammatic.exportHTML({sourceMode:'recompilable'})")
         self.assertNotIn('data-table-convert',exported_html)
 
+    def test_08_setext_section_anchors_inline_edit_and_footnote_hr(self):
+        p=self.page
+        raw=(
+            '总报告标题 {#sec-main}\n'
+            '===\n\n'
+            '实验装置 {#sec-rig}\n'
+            '---\n\n'
+            '参见 @sec:sec-rig[^fn-hr]。\n\n'
+            '[^fn-hr]: 多词工程注释说明条目\n'
+            '---\n\n'
+            '误差评估\n'
+            '---\n\n'
+            '结论参见：'
+        )
+        source(p,raw)
+        p.wait_for_function("document.querySelector('#preview-content a.object-xref')?.textContent==='“实验装置”节'")
+        self.assertEqual(p.locator('#preview-content h1[data-section-id="sec-main"]').inner_text(),'总报告标题')
+        self.assertEqual(p.locator('#preview-content h2[data-section-id="sec-rig"]').inner_text(),'实验装置')
+        self.assertEqual(p.locator('#preview-content hr').count(),1)
+        self.assertEqual(p.locator('#preview-content h2').count(),2)
+        receipt=p.evaluate("()=>ReportStudioProgrammatic.check({renderProfile:'engineering'})")
+        self.assertTrue(receipt['word_compile_ready'],receipt)
+        self.assertEqual(receipt['diagnostics'],[])
+        end=len(raw)
+        select(p,end,end)
+        p.locator('#ref-picker summary').click()
+        p.locator('[data-insert="section-ref"]').click()
+        picker=p.get_by_label('引用章节')
+        self.assertEqual(picker.locator('option').all_text_contents(),['总报告标题','总报告标题 · 实验装置','总报告标题 · 误差评估'])
+        picker.select_option(index=2);p.locator('#modal-ok').click()
+        p.wait_for_function("document.querySelectorAll('#preview-content a.object-xref').length===2")
+        written=value(p)
+        self.assertRegex(written,r'误差评估 \{#(sec-[a-f0-9]+)\}\n---\n\n结论参见：@sec:\1')
+        p.locator('#btn-undo').click()
+        self.assertEqual(value(p),raw)
+
+    def test_09_empty_headings_preview_edit_and_setext_anchor_only(self):
+        p=self.page
+        raw='# 总标题\r\n\r\n##\r\n\r\n## {#sec-atx}\r\n\r\n{#sec-rig}\r\n---\r\n\r\n参见 @sec:sec-atx 与 @sec:sec-rig。\r\n'
+        for profile in ('free','engineering'):
+            p.locator('#render-profile').select_option(profile)
+            p.wait_for_function('mode=>document.body.dataset.renderProfile===mode',arg=profile)
+            source(p,raw)
+            p.wait_for_function("document.querySelectorAll('#preview-content h2').length===3")
+            self.assertEqual(p.locator('#preview-content hr').count(),0)
+            self.assertEqual(p.locator('#preview-content h2[data-section-id="sec-atx"]').count(),1)
+            self.assertEqual(p.locator('#preview-content h2[data-section-id="sec-rig"]').count(),1)
+            editors=p.locator('#preview-content .doc-block[data-type="heading"] h2 .preview-text-editor, #preview-content .doc-block[data-type="heading"] h2.preview-text-editor')
+            self.assertEqual(editors.count(),3)
+            for idx,text in ((0,'概述'),(1,'方案'),(2,'装置')):
+                target=editors.nth(idx)
+                box=target.bounding_box()
+                self.assertIsNotNone(box)
+                self.assertGreater(box['width'],4)
+                self.assertGreater(box['height'],4)
+                target.dblclick()
+                p.keyboard.insert_text(text)
+                target.evaluate('el=>el.blur()')
+            expected='# 总标题\r\n\r\n## 概述\r\n\r\n## 方案 {#sec-atx}\r\n\r\n装置 {#sec-rig}\r\n---\r\n\r\n参见 @sec:sec-atx 与 @sec:sec-rig。\r\n'
+            p.wait_for_function('md=>document.querySelector("#markdown").sourceEditor.value===md',arg=expected)
+            p.wait_for_function("()=>[...document.querySelectorAll('#preview-content a.object-xref')].map(n=>n.textContent).join('|')==='“方案”节|“装置”节'")
+            for _ in range(3):
+                p.locator('#btn-undo').click()
+            p.wait_for_function('md=>document.querySelector("#markdown").sourceEditor.value===md',arg=raw)
+
+    def test_10_pipe_table_xref_code_backticks_mermaid_tex_and_shift_reuse(self):
+        p=self.page
+        fig_json=json.dumps({
+            'schema':'report-figure-v1',
+            'id':'fig-pipe',
+            'caption':'校准曲线',
+            'kind':'mermaid',
+            'source':'flowchart LR\n  A[Start] --> B[End]',
+        },ensure_ascii=False)
+        raw=(
+            '# 回归验证\n\n'
+            '含反引号代码 ``a`b`` 段落。\n\n'
+            '```report-figure\n'+fig_json+'\n```\n\n'
+            '| 项目 | 参考对象 |\n'
+            '| --- | --- |\n'
+            '| 曲线 | 见 @fig:fig-pipe |\n'
+            ': 汇总表 {#tbl-sum}\n\n'
+            '<!-- hrs:eq id=eq-tail -->\n'
+            '$$\n'
+            'E = mc^2 \\\\\n'
+            '$$\n'
+        )
+        p.locator('#render-profile').select_option('engineering')
+        p.wait_for_function('mode=>document.body.dataset.renderProfile===mode',arg='engineering')
+        source(p,raw)
+        p.wait_for_function("document.querySelector('#preview-content table.structured-table a.object-xref')?.textContent==='图 1'")
+        self.assertEqual(p.locator('#preview-content table.structured-table a.object-xref').inner_text(),'图 1')
+        self.assertIn('@fig:fig-pipe',p.locator('#preview-content .hrs-table-source-code').text_content())
+        p.wait_for_function("document.querySelectorAll('#preview-content .report-equation .markdown-math > svg').length===1")
+        # Visual inline edit preserves literal backtick inside inline code
+        para=p.locator('#preview-content .doc-block[data-type="paragraph"] p[data-block-editor]').first
+        para.dblclick()
+        p.wait_for_function("document.querySelector('#preview-content [contenteditable=true]')")
+        p.keyboard.press('End')
+        p.keyboard.insert_text('补充')
+        para.evaluate('el=>el.blur()')
+        p.wait_for_function("document.querySelector('#markdown').sourceEditor.value.includes('补充')")
+        self.assertIn('``a`b``',value(p))
+        # Inserting a top paragraph shifts block indices yet reuses the unchanged equation DOM node
+        p.evaluate("document.querySelector('#preview-content .report-equation').dataset.hrsReuseProbe='kept'")
+        shifted=value(p).replace('# 回归验证\n\n','# 回归验证\n\n新增开头段落。\n\n',1)
+        source(p,shifted)
+        p.wait_for_function("document.querySelector('#preview-content').textContent.includes('新增开头段落')")
+        self.assertEqual(p.evaluate("document.querySelector('#preview-content .report-equation')?.dataset.hrsReuseProbe"),'kept')
+        # Mermaid diagram containing forbidden \href is rejected by checkTeX
+        bad_mermaid='# M\n\n```mermaid\nflowchart LR\n  A["$$\\\\href{https://evil.invalid}{x}$$"] --> B[Done]\n```\n'
+        source(p,bad_mermaid)
+        p.wait_for_function("document.querySelector('#preview-content .diagram-error')?.textContent.includes('离线安全')")
+        self.assertIn('离线安全',p.locator('#preview-content .diagram-error').inner_text())
+
 
 if __name__=='__main__':
     import unittest

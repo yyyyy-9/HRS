@@ -669,7 +669,7 @@ D:\Work\光学实验报告\
 
 手册正文只维护在 `docs/USER_GUIDE.md`，由随包 Marked 和原有 Reader 生成离线 HTML；截图已内嵌。网页中的复制、折叠不会改手册或用户报告。
 
-日常功能变化见[更新记录](CHANGELOG_READABLE.md)，程序组成见[模块说明](MODULE_OVERVIEW.md)，下游接入见[Word/WPS 数据接口](WORD_COMPILER_HANDOFF.md)，格式规则见[源格式规范](../source_format_v1.md)。
+日常功能变化见[更新记录](CHANGELOG_READABLE.md)，程序组成见[模块说明](MODULE_OVERVIEW.md)，下游接入与 `hrs` 命令行／MCP／内置 `hrs-report` 技能接口见[Word/WPS 数据接口](WORD_COMPILER_HANDOFF.md)，格式规则见[源格式规范](../source_format_v1.md)。
 
 ## 从Word/WPS粘贴公式
 

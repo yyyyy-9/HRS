@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>模块说明 · HTML Report Studio</title><meta name="hrs-markdown-sha256" content="8bd3d48cf8ba511c1188f2067b909e9f87d916b38cee9660b40db22a65befb41"><style>/* 主题：原版蓝（blue）——只覆盖颜色 token，由 theme.css 派生 */
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>模块说明 · HTML Report Studio</title><meta name="hrs-markdown-sha256" content="4f4b59c18923fb7b3af8d5bec1169ca6f911abcdaeaf343a60fa50ac8290518a"><style>/* 主题：原版蓝（blue）——只覆盖颜色 token，由 theme.css 派生 */
 /* HRS 单一颜色定义 v1（试行）
  * 所有组件只引用 var(--hrs-*)，不再写死色值。
  * 主题切换 = 覆盖本文件的变量。 */
@@ -649,8 +649,8 @@ li.hrs-task-item>p:first-child>input[type="checkbox"]:first-child{margin-left:-1
 .hrs-block-times{display:flex;flex-direction:column;align-items:flex-end;gap:1px;margin:5px 0 9px;color:var(--hrs-muted);font-size:11px;font-weight:400;line-height:1.45;text-align:right;font-variant-numeric:tabular-nums;user-select:none}
 .hrs-block-times time{font:inherit}
 [data-hrs-show-timestamps="0"] .hrs-block-times{display:none!important}
-.source-code-editor .cm-block-times::after{content:attr(data-created) "\A" attr(data-modified);display:block;margin:5px 0 8px;color:var(--hrs-muted);font-family:var(--font-ui,"Microsoft YaHei UI",sans-serif);font-size:11px;font-weight:400;line-height:1.45;white-space:pre;text-align:right;user-select:none;pointer-events:none}
-</style></head><body class="theme-engineering"><div class="docs-shell"><nav class="docs-nav"><div class="docs-brand">R. HTML Report Studio</div><div class="docs-desc">离线文档 · v2.7.0<br>不需要联网，也不会读取你的报告</div><div class="docs-actions"><a href="USER_GUIDE.html">使用手册</a><a href="CHANGELOG_READABLE.html">更新记录</a><a href="MODULE_OVERVIEW.html">模块说明</a></div><a class="level2" href="#section-2">统一定义与派生缓存</a>
+.source-code-editor .cm-block-times::after{content:attr(data-created) "\A" attr(data-modified);display:block;padding:5px 0 8px;color:var(--hrs-muted);font-family:var(--font-ui,"Microsoft YaHei UI",sans-serif);font-size:11px;font-weight:400;line-height:1.45;white-space:pre;text-align:right;user-select:none;pointer-events:none}
+</style></head><body class="theme-engineering"><div class="docs-shell"><nav class="docs-nav"><div class="docs-brand">R. HTML Report Studio</div><div class="docs-desc">离线文档 · v2.8.0<br>不需要联网，也不会读取你的报告</div><div class="docs-actions"><a href="USER_GUIDE.html">使用手册</a><a href="CHANGELOG_READABLE.html">更新记录</a><a href="MODULE_OVERVIEW.html">模块说明</a></div><a class="level2" href="#section-2">统一定义与派生缓存</a>
 <a class="level2" href="#section-3">同源桌面宿主</a>
 <a class="level2" href="#section-4">Word beta 界面适配</a>
 <a class="level2" href="#section-5">渲染与输出配置</a>
@@ -721,8 +721,8 @@ li.hrs-task-item>p:first-child>input[type="checkbox"]:first-child{margin-left:-1
 </tr>
 </thead>
 <tbody><tr>
-<td><code>report_contract.py</code></td>
-<td>结构解析、对象校验、依赖和引用检查</td>
+<td><code>report_contract.py</code>、<code>object_contracts.py</code></td>
+<td>结构解析（含 ATX 与下划线式 Setext <code>{#sec-…}</code> 章节边界）、表格／图形／组图契约校验、依赖和引用检查</td>
 <td>Markdown、可选资源目录 → <code>engineering-report-ir-v1</code></td>
 </tr>
 <tr>
@@ -752,13 +752,23 @@ li.hrs-task-item>p:first-child>input[type="checkbox"]:first-child{margin-left:-1
 </tr>
 <tr>
 <td><code>agent_readonly.py</code></td>
-<td>本地 A0 七种只读查询</td>
+<td>本地 A0 八种只读查询（含 <code>sections</code> 章节路径与节内对象投影）</td>
 <td>指定文稿 → stdout JSON，不写工程</td>
 </tr>
 <tr>
 <td><code>block_cli.py</code>、<code>project_commit.py</code></td>
-<td>快照约束的 plan/apply，以及编辑器共用的锁、备份、原子提交</td>
-<td>plan只写新候选；显式apply才更新report.md，资源不批量写入</td>
+<td>快照约束的单处/多处批次 plan/apply，以及编辑器共用的锁、备份、原子提交</td>
+<td>plan只写新候选；显式apply才更新report.md，资源不隐式混写</td>
+</tr>
+<tr>
+<td><code>fast_preflight.py</code></td>
+<td>纯 Python 源码与附件快检（<code>hrs check --fast</code>）与 <code>fix_hint</code> 提示</td>
+<td>工程或 Markdown → <code>hrs-output-preflight-v1</code></td>
+</tr>
+<tr>
+<td><code>agent_project.py</code>、<code>hrs_mcp.py</code></td>
+<td>新工程初始化、受控附件入库、对象模板、随包 <code>hrs-report</code> 技能导出、Word 桥接 CLI 与零依赖 STDIO MCP 服务</td>
+<td>CLI 参数或 JSON-RPC 2.0 STDIO → 结构化回执，<code>hrs_plan</code> 与 <code>hrs_apply</code> 严格分离</td>
 </tr>
 <tr>
 <td><code>object_clipboard.py</code>、<code>web/object_clipboard.js</code></td>
@@ -780,8 +790,12 @@ li.hrs-task-item>p:first-child>input[type="checkbox"]:first-child{margin-left:-1
 <td>预览、表格行内、阅读包共用的惰性 HTML 标签/属性/样式白名单，不改源文</td>
 </tr>
 <tr>
-<td><code>web/app.js</code>、<code>web/vendor/source-editor.js</code></td>
-<td>主界面调度与CodeMirror编辑；正文/表格/题注共用数学保护，表格/题注完整解析内联后恢复数学，保留跨公式强调，不拆成多次Markdown解析</td>
+<td><code>web/app.js</code>、<code>web/editor_chrome.js</code>、<code>web/project_lifecycle.js</code>、<code>web/reference_commands.js</code>、<code>web/vendor/source-editor.js</code></td>
+<td>主界面调度、弹窗／撤销历史与菜单栏、文档载入／保存／恢复／导入／临时工程页生命周期、对象派生编号与引用／插入命令及 CodeMirror 编辑</td>
+</tr>
+<tr>
+<td><code>web/math_typeset.js</code>、<code>web/table_cards.js</code>、<code>web/figure_dialogs.js</code>、<code>web/preview_editor.js</code>、<code>web/preview_navigation.js</code>、<code>web/document_check_ui.js</code></td>
+<td>有界 MathJax 缓存与时间片排版、表格卡片与无损互转、单图／组图／流程图弹窗与粘贴上传、分屏行内可视编辑与题注编辑、视口锚点与跨栏定位跟随、实时文档检查与快捷修复</td>
 </tr>
 <tr>
 <td><code>web/pipe_tables.js</code>、<code>web/report_tables.js</code>、<code>web/table_editor.js</code></td>
@@ -789,7 +803,7 @@ li.hrs-task-item>p:first-child>input[type="checkbox"]:first-child{margin-left:-1
 </tr>
 <tr>
 <td><code>web/report_layout.js</code></td>
-<td>组图围栏解析、验证与序列化</td>
+<td>组图围栏解析、验证与序列化，以及 ATX／Setext 章节 <code>{#sec-…}</code> 锚点解析</td>
 </tr>
 <tr>
 <td><code>web/list_styles.js</code>、<code>web/report_equations.js</code>、<code>web/table_content.js</code></td>
@@ -814,7 +828,7 @@ li.hrs-task-item>p:first-child>input[type="checkbox"]:first-child{margin-left:-1
 </tbody></table>
 <p>模型助手返回结构或源码片段；程序可用block_cli生成候选，再由显式apply提交。预览折叠、工具栏、阅读导航和代码卡片属于显示层，不产生新的 Markdown 对象。复杂内容继续保留原文，不用可视化近似结果覆盖源内容。</p>
 <h2 id="section-12">本地服务、保存与文档生命周期</h2>
-<p><code>studio.py</code> 的 <code>StudioServer</code> / <code>Handler</code> 提供本机 HTTP 服务，协调工程、校验、上传、草稿、正式保存和导出相关请求。正式保存复用已有 revision 冲突检查和原子写入；自动草稿独立于正式 <code>report.md</code>。<code>project_workspace.py</code> 负责工程路径、注册与显式复制/迁移。</p>
+<p><code>studio.py</code> 的 <code>StudioServer</code> / <code>Handler</code> 提供本机 HTTP 路由与正式保存锁协调，具体领域实现拆分至 <code>export_audit.py</code>（离线 HTML 安全审计、无头 PDF 打印与新建模板）、<code>studio_notices.py</code>（Word 导入与导出告警加载）、<code>studio_uploads.py</code>（图形上传解码、剪贴板原生图像与草稿／工程附件暂存）、<code>studio_projects.py</code>（工程选择／迁移、直接 Markdown、本地／Word 导入、只读阅读包与素材回收区）及 <code>studio_exports.py</code>（只读快照核验、HTML／分册／PDF／Word 导出与临时工程页事务）。正式保存复用已有 revision 冲突检查和原子写入；自动草稿独立于正式 <code>report.md</code>。<code>project_workspace.py</code> 负责工程路径、注册与显式复制/迁移。</p>
 <p><code>markdown_file.py</code>只适配显式选择的无附件文件位置；原文件是唯一正文，应用数据区只持有位置索引、meta、锁和保存备份。<code>StudioServer.source_path</code>区分文件来源与工程report.md，原上下文/编辑/导出链共用；HTML/PDF通过output_path选择同目录。转工程复用原目录凭据和创建过程。附件判断仍消费report_contract/object_clipboard；没有第二套Markdown解析或编号。</p>
 <p>直接文件保存的换行序列化只由markdown_file.encode_saved_text持有，网页Enter与API请求共用。保存回复携带实际正文；app复用SourceBlocks的UTF-16换行映射同步当前缓冲/光标/历史与专题，不复制一套文件格式规则，不改原CodeMirror运行负载。</p>
 <p><code>portable_host.py</code> 启动服务并选择浏览器，<code>portable_sessions.py</code> 管理窗口租约与断开超时，<code>portable_transport.py</code> 负责本地控制消息。便携版使用随包 Python 和原启动脚本。服务生命周期能力已存在，不能因尚无 Agent 写接口就另建一套服务或保存机制。</p>
@@ -829,7 +843,7 @@ li.hrs-task-item>p:first-child>input[type="checkbox"]:first-child{margin-left:-1
 </ul>
 <p>预览图和 <code>sourceAsset</code> 原件分别负责显示与追溯。资源处理受路径、格式、大小及既有验证约束；编辑器不解释图片中的工程参数。</p>
 <h2 id="section-14">HTML 导出、阅读与回编</h2>
-<p><code>web/app.js</code> 组织现有渲染和导出流程；<code>web/export_rendition.js</code> 处理输出画质，<code>web/export_archive.js</code> 构造/读取可回编归档及 SHA-256 校验。导出的单文件 HTML 可以是纯阅读版或可回编版；只有有效可回编归档才能恢复完整源文和必要原件。</p>
+<p><code>web/html_exporter.js</code> 与 <code>web/app.js</code> 组织现有渲染、单文件／专题分册 HTML 导出、打印／PDF 快照及导出窗内的可选素材整理流程；<code>web/export_rendition.js</code> 处理输出画质，<code>web/export_archive.js</code> 构造/读取可回编归档及 SHA-256 校验。导出的单文件 HTML 可以是纯阅读版或可回编版；只有有效可回编归档才能恢复完整源文和必要原件。</p>
 <p><code>web/report_reader_core.js</code> 与对象目录、生成的product_settings及color_theme经 <code>tools/build_reader_bundle.js</code> 生成 <code>web/report_reader.js</code>，提供目录、搜索、对象导航、复制/折叠、图片放大和离线配色。color_theme按同一目录封装带选择器的主题CSS，阅读器只切换显示属性；选择按文稿快照存于本地浏览器，不改归档源稿。SVG使用原主题映射和几何，不需要在HTML中附带图形排版引擎。报告目录覆盖H1—H6，锚点在原导出链生成；预览与导出深层标题字号由各自既有CSS按正文基准控制。它增强已渲染 DOM，不修改 Markdown，也不生成 Word 语义。<code>reading_pack.py</code> / <code>web/reading_pack.js</code> 是独立的只读 ZIP/目录阅读功能，不自动合并当前工程。</p>
 <h2 id="section-15">帮助构建、模块索引与验证入口</h2>
 <p>在完整独立源码的 <code>app/</code> 目录执行下列检查。三合一 TestOnly 按包根 <code>run.cmd check</code> 检查现行资料，不要求它未附带的历史档案；Clean 没有测试，请使用同批测试包：</p>
@@ -1150,7 +1164,7 @@ function tableValidate(obj){
 function figureValidate(obj){
  if(!obj||obj.schema!=='report-figure-v1'||typeof obj.id!=='string'||!/^fig-[A-Za-z0-9_-]{1,60}$/.test(obj.id)||typeof obj.caption!=='string'||obj.caption.length>300)throw Error('图形对象 ID 或图题格式无效');
  if(obj.kind==='image'){
-  if(!paths.normalize(obj.src)||paths.normalize(obj.src)!==obj.src||typeof obj.alt!=='string'||obj.alt.length>300)throw Error('图片路径/说明无效');
+  if(!paths.normalize(obj.src)||paths.normalize(obj.src)!==obj.src||(obj.alt!==undefined&&(typeof obj.alt!=='string'||obj.alt.length>300)))throw Error('图片路径/说明无效');
   if(obj.vectorSource!==undefined){
    const match=obj.vectorSource.match(/^assets\/([a-f0-9]{16})\.emf$/i);
    if(!match||!new RegExp(`^assets/${match[1]}\\.(?:png|svg)$`,'i').test(obj.src))throw Error('矢量原图和预览必须同名，预览可以是 SVG 或 PNG');
@@ -1163,6 +1177,7 @@ function figureValidate(obj){
    const source=obj.sourceAsset.match(/^assets\/([a-f0-9]{16})\.(pdf|emf|svg|png|jpe?g|webp)$/i),preview=obj.src.match(/^assets\/([a-f0-9]{16})\.(png|svg|jpe?g|webp)$/i);
    if(!source||!preview||source[1].toLowerCase()!==preview[1].toLowerCase())throw Error('源图与预览必须具有相同资源 ID');
    if(source[2].toLowerCase()==='pdf'&&preview[2].toLowerCase()!=='png')throw Error('PDF 需要 PNG 预览');
+   if(source[2].toLowerCase()==='emf'&&!['png','svg'].includes(preview[2].toLowerCase()))throw Error('EMF 原件只能对应同名 PNG/SVG 预览');
    if(obj.vectorSource&&obj.sourceAsset.toLowerCase()!==obj.vectorSource.toLowerCase())throw Error('新旧矢量原图字段不一致');
   }
   if(obj.rendition!==undefined){
@@ -1341,10 +1356,19 @@ function tableChrome(article,profile='engineering',editTable=null,entries=indexD
 function applyDisplay(article,show=true,showEquations=false,entries=indexDOM(article)){
  article.dataset.hrsShowEquationNumbers=showEquations?'1':'0';
  article.dataset.hrsShowObjectNumbers=show?'1':'0';
+ const xrefsByHref=new Map();
+ for(const link of article.querySelectorAll('a.object-xref')){
+  const href=link.getAttribute('href');
+  if(!href)continue;
+  let list=xrefsByHref.get(href);
+  if(!list){list=[];xrefsByHref.set(href,list);}
+  list.push(link);
+ }
  for(const entry of entries.items){
+  const links=entry.id?xrefsByHref.get('#object-'+entry.id):null;
   if(entry.kind==='equation'){
    entry.node.querySelectorAll('.equation-number').forEach(n=>n.hidden=!showEquations);
-   for(const link of article.querySelectorAll('a.object-xref'))if(link.getAttribute('href')==='#object-'+entry.id)link.textContent=showEquations?entry.label:'该公式';
+   if(links)for(const link of links)link.textContent=showEquations?entry.label:'该公式';
    continue;
   }
   if(!['figure','table'].includes(entry.kind))continue;
@@ -1353,9 +1377,7 @@ function applyDisplay(article,show=true,showEquations=false,entries=indexDOM(art
   const text=caption?.dataset.captionText??'';
   const name=entry.kind==='table'?tableName(entry.node):(text||fallback);
   if(caption)captionDisplay(caption,show?entry.label+(text?'  ':''):'');
-  for(const link of article.querySelectorAll('a.object-xref')){
-   if(link.getAttribute('href')==='#object-'+entry.id)link.textContent=show?entry.label:name;
-  }
+  if(links)for(const link of links)link.textContent=show?entry.label:name;
  }
  article.querySelectorAll('.report-table-wrap').forEach(tableHeading);
  return entries;
@@ -1595,7 +1617,7 @@ function pdfAssetStore(doc,host=root){
   if(!source)throw Error('当前 HTML 没有携带 PDF 原件');
   if(!archive){archive=JSON.parse(source.textContent);if(archive?.format!=='html-report-studio-v2'||archive?.profile?.sourceMode!=='recompilable')throw Error('不是可回编 PDF 资源索引');}
   const items=archive.assetIndex,blobs=archive.blobs;
-  if(!items||typeof items!=='object'||!blobs||typeof blobs!=='object'||Array.isArray(items)||Array.isArray(blobs)||Object.keys(items).length>100||Object.keys(blobs).length>100)throw Error('资源归档索引无效');
+  if(!items||typeof items!=='object'||!blobs||typeof blobs!=='object'||Array.isArray(items)||Array.isArray(blobs)||Object.keys(items).length>2000||Object.keys(blobs).length>2000)throw Error('资源归档索引无效');
   const item=items['assets/'+name],id=item?.blobId;
   if(!/^sha256:[a-f0-9]{64}$/.test(id||''))throw Error('PDF 原件索引不存在或哈希无效');
   const blob=blobs[id];

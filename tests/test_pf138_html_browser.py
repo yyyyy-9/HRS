@@ -77,7 +77,10 @@ def main():
                 assert preview.locator('details > summary').filter(has_text='More').inner_text() == 'More'
                 assert preview.locator('[style*="display: flex"]').count() == 1
                 assert preview.locator('[style*="display: flex"]').evaluate("e=>getComputedStyle(e).borderTopWidth") == '1px'
-                assert preview.locator('img[alt="HTML local image"]').evaluate('(e)=>e.complete&&e.naturalWidth>0')
+                page.wait_for_function('''() => {
+                    const image = document.querySelector('#preview-content img[alt="HTML local image"]');
+                    return image && image.complete && image.naturalWidth > 0;
+                }''', timeout=10000)
                 assert preview.locator('table').count() == 2
                 assert preview.locator('.report-table-wrap[data-pipe-table]').count() == 1
                 assert preview.locator('.report-figure-wrap,[data-table-id]').count() == 0, 'HTML is display content, not numbered HRS objects'

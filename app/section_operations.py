@@ -3,13 +3,24 @@ from __future__ import annotations
 import re
 
 def sections(ir):
-    headings=[block for block in ir['blocks'] if block['type']=='heading'];stack=[];result=[]
-    for i,block in enumerate(headings):
-        while stack and stack[-1]['level']>=block['level']:stack.pop()
-        item={**block,'path':[*(stack[-1]['path'] if stack else []),block['text']],
-              'bodyStart':block['end'],
-              'end':next((other['start'] for other in headings[i+1:] if other['level']<=block['level']),ir['source_snapshot']['utf16_length'])}
-        stack.append(item);result.append(item)
+    blocks = ir['blocks']
+    stack = []
+    result = []
+    document_end = ir['source_snapshot']['utf16_length']
+    for block in blocks:
+        if block['type'] != 'heading':
+            continue
+        while stack and stack[-1]['level'] >= block['level']:
+            stack.pop()['end'] = block['start']
+        parent_path = stack[-1]['path'] if stack else []
+        item = {**block, 'path': [*parent_path, block['text']], 'bodyStart': block['end'], 'end': document_end}
+        stack.append(item)
+        result.append(item)
+    # Blank lines cannot end an unclosed raw HTML block. Appending after it
+    # would hide the new prose; inserting before it preserves the author's bytes.
+    if blocks and blocks[-1].get('missingHtmlClose'):
+        for item in stack:
+            item['appendAt'] = blocks[-1]['start']
     return result
 
 def locate(ir,path):
@@ -23,7 +34,7 @@ def edit(text,item,replacement,operation):
     newline='\r\n' if '\r\n' in text else '\n'
     replacement=re.sub(r'\r\n?|\n',lambda _:newline,replacement)
     a,b=item['bodyStart'],item['end']
-    if operation=='append':a=b
+    if operation=='append':a=b=item.get('appendAt',b)
     elif operation=='prepend':b=a
     elif operation!='replace-body':raise ValueError('Section operation must be append, prepend or replace-body')
     raw=text.encode('utf-16-le');left=raw[:a*2].decode('utf-16-le');right=raw[b*2:].decode('utf-16-le')

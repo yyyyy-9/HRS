@@ -143,9 +143,11 @@ def runtime_paths(root,app=None):
         if not isinstance(info,dict):raise ValueError('组件清单格式无效')
         if info.get('schema')=='hrs-word-support-v1':
             if info.get('python')!='3.13' or info.get('platform')!='win_amd64':raise ValueError('Word 组件的 Python 版本不匹配')
-            if sys.version_info[:2]!=(3,13) and not os.environ.get('HRS_WORD_PYTHON'):
+            portable_python=root.parent/'runtime/python.exe'
+            selected=os.environ.get('HRS_WORD_PYTHON') or (portable_python if portable_python.is_file() else None)
+            if sys.version_info[:2]!=(3,13) and not selected:
                 raise ValueError('本组件用于 HRS 便携版自带的 Python 3.13；当前 Full 请使用自身配套环境')
-            python=Path(os.environ.get('HRS_WORD_PYTHON') or sys.executable)
+            python=Path(selected or sys.executable).resolve()
             if python.name.lower()=='pythonw.exe':python=python.with_name('python.exe')
             paths={'root':root,'python':python,'bridge':root/'bridge','wps':root/'wps','libs':root/'libs',
                    'kind':'standalone','pandoc':None,'browser':None,'node':None}
@@ -204,7 +206,7 @@ class WordExport:
                 candidates.extend(sorted(runtime.iterdir(),key=lambda p:p.name,reverse=True))
         for root in candidates:
             try:return runtime_paths(root,self.app)
-            except (ValueError,OSError):continue
+            except (ValueError,OSError,KeyError,TypeError):continue
         return None
 
     def pandoc(self,rt):

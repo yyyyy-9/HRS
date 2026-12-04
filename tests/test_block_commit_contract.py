@@ -3,7 +3,8 @@ from pathlib import Path
 import sys,tempfile,unittest,json,hashlib
 from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'app'))
-from block_cli import plan,write_plan,apply_plan,BlockCommandError
+from block_cli import plan,plan_batch,write_plan,apply_plan,BlockCommandError
+from agent_readonly import analyze_file, project
 from project_commit import report_lock
 
 def sha(raw):return hashlib.sha256(raw).hexdigest()
@@ -49,6 +50,26 @@ class BlockCommit(unittest.TestCase):
    self.assertIn('旧内容',candidate.decode()) if operation=='prepend' else self.assertNotIn('旧内容',candidate.decode())
   with self.assertRaisesRegex(ValueError,'MISSING_REFERENCE'):plan(self.file,sha(raw.encode()),'见 @fig:fig-absent',section=['结果'],operation='append')
   self.assertEqual(self.file.read_bytes(),raw.encode())
+ def test_setext_sections_protect_sibling_contents_in_batch(self):
+  # Titles and paragraph/divider examples match the shipped Marked lexer.
+  raw = ('\ufeffReport 😀\r\n===\r\n\r\n## Conditions\r\n\r\nold body\r\n\r\n'
+         'Results {#sec-results}\r\n---\r\n\r\nA multiline\r\nparagraph\r\n---\r\n\r\n'
+         '- list\r\nlazy continuation\r\n---\r\n\r\n> quoted\r\nlazy continuation\r\n---\r\n\r\n'
+         '    code\r\n    ---\r\n\r\n```text\r\nExample\r\n---\r\n```\r\n\r\n'
+         '<div>\r\nRaw HTML\r\n---\r\n</div>\r\n\r\n## Discussion\r\n\r\nKeep this.\r\n')
+  self.file.write_bytes(raw.encode())
+  items = project(analyze_file(self.file), 'sections')['sections']
+  self.assertEqual([s['text'] for s in items], ['Report 😀', 'Conditions', 'Results', 'Discussion'])
+  self.assertEqual(items[2]['id'], 'sec-results')
+  self.assertEqual(items[1]['end'], items[2]['start'])
+  utf16 = raw.encode('utf-16-le')
+  self.assertEqual(utf16[items[2]['start']*2:items[2]['bodyStart']*2].decode('utf-16-le'),
+                   'Results {#sec-results}\r\n---\r\n')
+  ops = [{'section': ['Conditions'], 'operation': 'replace-body', 'text': 'new body'}]
+  result,candidate = plan_batch(self.file, sha(raw.encode()), ops)
+  receipt = write_plan(self.root/'batch.json',result,candidate)
+  apply_plan(receipt['plan'],receipt['plan_sha256'])
+  self.assertEqual(self.file.read_bytes(), raw.replace('old body','new body').encode())
  def create(self,replacement=None,operation='replace'):
   result,candidate=plan(self.project,sha(self.raw),table('新题') if replacement is None else replacement,object_id='tbl-one',operation=operation)
   path=self.root/'plan.json';receipt=write_plan(path,result,candidate);return path,receipt,candidate

@@ -6,6 +6,8 @@ Markdown parser is still required for the eventual Word inline-style AST.
 """
 import re
 
+from reference_context import is_escaped as _escaped
+
 DELIMITER=re.compile(r'^:?-{3,}:?$')
 CAPTION=re.compile(r'^ {0,3}:[ \t]+([^\r\n]*?)(?:[ \t]+\{#(tbl-[A-Za-z0-9_-]{1,60})\})?[ \t]*$')
 MAX_ROWS,MAX_COLS=100,30
@@ -19,32 +21,32 @@ def _math_end(text,start):
     """
     opener=next((v for v in ('$$','$',r'\(',r'\[') if text.startswith(v,start)),None)
     if not opener:return None
-    if (len(text[:start])-len(text[:start].rstrip('\\')))%2:return None
+    if _escaped(text,start):return None
     if opener=='$' and (start+1==len(text) or text[start+1].isspace()):return None
     closer={r'\(':r'\)',r'\[':r'\]'}.get(opener,opener)
     pos=start+len(opener)
     while True:
         end=text.find(closer,pos)
         if end<0:return None
-        slashes=len(text[:end])-len(text[:end].rstrip('\\'))
-        if slashes%2 or (closer=='$' and (text[end-1:end]=='$' or text[end+1:end+2]=='$' or text[end-1:end].isspace())):
+        if _escaped(text,end) or (closer=='$' and (text[end-1:end]=='$' or text[end+1:end+2]=='$' or text[end-1:end].isspace())):
             pos=end+len(closer);continue
         return end+len(closer) if text[start+len(opener):end].strip() else None
 
 
-def split_cells(value):
+def split_cells(value, *, spans=None):
     """Split a GFM row. Escape parity is identical to web/pipe_tables.js.
 
     Odd runs before | escape the pipe; even runs leave it a separator.
     Backslash pairs immediately before a pipe decode to literal slashes.
-    Backticks protect pipes from being treated as cell boundaries.
+    Backticks protect pipes from being treated as cell boundaries. If supplied,
+    spans receives untrimmed source offsets for each cell, including overflow.
     """
-    text=value.rstrip('\r\n').strip()
-    if text.startswith('|'):text=text[1:]
+    text=value.strip()
+    offset=len(value)-len(value.lstrip()) if spans is not None else 0
+    if text.startswith('|'):text=text[1:];offset+=1
     if text.endswith('|'):
-        backslashes=len(text[:-1])-len(text[:-1].rstrip('\\'))
-        if backslashes%2==0:text=text[:-1]
-    cells=[];buffer=[];fence=0;i=0
+        if not _escaped(text,len(text)-1):text=text[:-1]
+    cells=[];buffer=[];fence=0;i=0;start=0
     while i<len(text):
         ch=text[i]
         if not fence and (ch=='$' or text.startswith((r'\(',r'\['),i)):
@@ -66,11 +68,25 @@ def split_cells(value):
             if fence==0:fence=n
             elif fence==n:fence=0
             buffer.append(text[i:i+n]);i+=n;continue
-        if ch=='|' and not fence:cells.append(''.join(buffer).strip());buffer=[]
+        if ch=='|' and not fence:
+            if spans is not None:spans.append((offset+start,offset+i))
+            start=i+1
+            cells.append(''.join(buffer).strip());buffer=[]
         else:buffer.append(ch)
         i+=1
+    if spans is not None:spans.append((offset+start,offset+len(text)))
     cells.append(''.join(buffer).strip())
     return cells
+
+
+def parse_caption(line):
+    hit=CAPTION.fullmatch(line)
+    if not hit:return None
+    caption=hit[1].strip();stable_id=hit[2]
+    identity=re.fullmatch(r'\{#(tbl-[A-Za-z0-9_-]{1,60})\}',caption)
+    if identity:caption='';stable_id=identity[1]
+    if (not caption and not stable_id) or len(caption)>300:raise ValueError('GFM 表题应为 1–300 个字')
+    return caption,stable_id
 
 
 def parse_at(lines,index):
@@ -80,9 +96,12 @@ def parse_at(lines,index):
     a Quarto caption. An ID is only registered if explicitly authored.
     """
     if index+1>=len(lines):return None
-    first=lines[index].rstrip('\r\n');second=lines[index+1].rstrip('\r\n')
+    second=lines[index+1].rstrip('\r\n')
+    if '---' not in second:return None
+    first=lines[index].rstrip('\r\n')
     if index==0:first=first.lstrip('\ufeff')
-    if not ('|' in first or '|' in second):return None
+    if re.match(r'^ {4}|^\t|^\s*>',first) or re.match(r'^ {4}|^\t|^\s*>',second):return None
+    if not ('|' in first and '|' in second):return None
     header=split_cells(first);delimiter=split_cells(second)
     if not (1<=len(header)<=MAX_COLS and len(header)==len(delimiter) and
             all(DELIMITER.fullmatch(cell) for cell in delimiter)):
@@ -93,6 +112,7 @@ def parse_at(lines,index):
         line=lines[end].rstrip('\r\n')
         if not line.strip():break
         if CAPTION.fullmatch(line):break
+        if re.match(r'^ {4}|^\t|^\s*>|^ {0,3}(?:#{1,6}(?:[ \t]|$)|[`~]{3,}|:::[ \t]*)',line):break
         if '|' not in line:break  # adjacent prose is not another table row
         cells=split_cells(line)
         # GFM pads short data rows and ignores excess data cells for display.
@@ -107,13 +127,9 @@ def parse_at(lines,index):
     cap_idx=end
     if cap_idx<len(lines) and not lines[cap_idx].strip():cap_idx+=1
     if cap_idx<len(lines):
-        hit=CAPTION.fullmatch(lines[cap_idx].rstrip('\r\n'))
-        if hit:
-            caption=hit[1].strip()
-            identity=re.fullmatch(r'\{#(tbl-[A-Za-z0-9_-]{1,60})\}',caption)
-            if identity:caption='';stable_id=identity[1]
-            stable_id=stable_id or hit[2]
-            if (not caption and not stable_id) or len(caption)>300:raise ValueError('GFM 表题应为 1–300 个字')
+        parsed=parse_caption(lines[cap_idx].rstrip('\r\n'))
+        if parsed:
+            caption,stable_id=parsed
             end=cap_idx+1
     source=''.join(lines[index:end])
     return {'source':source,'lines':end-index,'sourceKind':'gfm-pipe','id':stable_id,

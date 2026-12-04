@@ -2,27 +2,41 @@
 (function(root){
 'use strict';
 const CURRENCY_TEXT_BLOCKS=new Set(['paragraph','heading','blockquote','list','hrsStyledList','hrsFootnoteDef','table']);
+const CURRENCY_NUM_Y=/\d[\d,]*(?:\.\d+)?/y;
+const FIRST_NUM_RE=/^\d[\d,]*(?:\.\d+)?(?![0-9A-Za-z\\])/;
+const LEADING_PIPE_RE=/^\s*\|/;
+const UNESCAPED_PIPE_RE=/(?<!\\)\|/;
+const UNESCAPED_DOLLAR_RE=/(?<!\\)\$/;
+const BARE_CJK_RE=/[\u4e00-\u9fff]/;
+const TEX_TEXT_CMD_RE=/\\(?:text|mathrm|textrm|mbox)\b/;
+const PROSE_BRIDGE_RE=/^\d[\d,]*(?:\.\d+)?(?:\s*(?:k|m|bn|usd)\b)?\s+(?:to|and|or|vs\.?|from|per|at|in|for)\s*$/i;
 function isEscaped(text,pos){let n=0;while(pos>0&&text[--pos]==='\\')n++;return n%2===1;}
+function containsBlockCode(token){
+ if(token.type==='code'||token.type==='hrsStyledList')return true;
+ const children=token.items||(['list_item','blockquote'].includes(token.type)?token.tokens:null);
+ return !!children?.some(containsBlockCode);
+}
 function scanCurrencyWarnings(model){
  const tokenize=root.ReportTableContent?.tokenize;if(typeof tokenize!=='function')return [];
- const fences=(root.SourceBlocks?.scan(model.source,model.tokens)||[]).filter(f=>f.language&&f.language!=='gfm-pipe');
- const results=[];
+ if(!model.source||model.source.indexOf('$')<0)return [];
+ const rawBlocks=model.map?.sourceBlocks||root.SourceBlocks?.scan(model.source,model.tokens)||[];
+ const fences=rawBlocks.filter(f=>f.language&&f.language!=='gfm-pipe');
+ const results=[];let fenceCursor=0;
  for(const block of model.map?.blocks||[]){
   if(!CURRENCY_TEXT_BLOCKS.has(block.type))continue;
-  if(fences.some(f=>block.start>=f.from&&block.end<=f.to))continue;
-  const isTable=block.type==='table',lines=String(block.raw||'').split('\n');
-  let offset=0,inFence=null;
+  const rawBlock=String(block.raw||'');
+  if(rawBlock.indexOf('$')<0)continue;
+  while(fenceCursor<fences.length&&fences[fenceCursor].to<=block.start)fenceCursor++;
+  if(fenceCursor<fences.length&&block.start>=fences[fenceCursor].from&&block.end<=fences[fenceCursor].to)continue;
+  const isTable=block.type==='table',lines=rawBlock.split('\n');
+  const nestedCode=containsBlockCode(block.token)?root.SourceMap.literalRanges(model.source,block,root.marked,'code'):[];
+  let offset=0,codeIndex=0;
   for(const rawLine of lines){
    const lineStart=block.start+offset;offset+=rawLine.length+1;
    const line=rawLine.replace(/\r$/,'');
-   const fenceMatch=line.match(/^\s*(?:>\s*)*(?:(?:[-*+]|\d+[.)])\s+)?(`{3,}|~{3,})/);
-   if(fenceMatch){
-    const ch=fenceMatch[1][0],len=fenceMatch[1].length;
-    if(!inFence)inFence={ch,len};
-    else if(inFence.ch===ch&&len>=inFence.len&&new RegExp('^\\s*(?:>\\s*)*'+ch+'{'+inFence.len+',}[ \\t]*$').test(line))inFence=null;
-    continue;
-   }
-   if(inFence)continue;
+   if(line.indexOf('$')<0)continue;
+   while(codeIndex<nestedCode.length&&nestedCode[codeIndex].end<=lineStart)codeIndex++;
+   if(codeIndex<nestedCode.length&&nestedCode[codeIndex].start<lineStart+line.length)continue;
    const parts=tokenize(line,{table:isTable});
    let cursor=0;
    for(const part of parts){
@@ -40,7 +54,8 @@ function scanCurrencyWarnings(model){
        if(close>=0){j=close+2;continue;}
       }
       if(text[j]==='$'&&!isEscaped(text,j)&&text[j+1]!=='$'&&(j===0||text[j-1]!=='$')){
-       const num=text.slice(j+1).match(/^\d[\d,]*(?:\.\d+)?/);
+       CURRENCY_NUM_Y.lastIndex=j+1;
+       const num=CURRENCY_NUM_Y.exec(text);
        if(num){
         const start=lineStart+cursor+j,end=start+1+num[0].length;
         results.push({code:'UNESCAPED_CURRENCY',severity:'warning',start,end,line:model.map.lineAt(start),
@@ -52,18 +67,21 @@ function scanCurrencyWarnings(model){
      cursor+=text.length;
     }else{
      if(!part.display&&part.raw.startsWith('$')&&!part.raw.startsWith('$$')){
-      const tex=part.tex,after=line.slice(part.to);
-      const firstNum=tex.match(/^\d[\d,]*(?:\.\d+)?(?![0-9A-Za-z\\])/);
-      const nextAlsoAmount=/^\d[\d,]*(?:\.\d+)?/.test(after);
-      const hasTablePipe=(isTable||/^\s*\|/.test(line))&&/(?<!\\)\|/.test(tex);
-      const hasBareCjk=/[\u4e00-\u9fff]/.test(tex)&&!/\\(?:text|mathrm|textrm|mbox)\b/.test(tex);
-      const hasProseBridge=nextAlsoAmount&&/^\d[\d,]*(?:\.\d+)?(?:\s*(?:k|m|bn|usd)\b)?\s+(?:to|and|or|vs\.?|from|per|at|in|for)\s*$/i.test(tex);
-      if(firstNum&&(hasTablePipe||(nextAlsoAmount&&hasBareCjk)||hasProseBridge)){
-       const stolenMathDelimiter=/(?<!\\)\$/.test(after);
-       const start=lineStart+part.from,end=stolenMathDelimiter?start+1+firstNum[0].length:lineStart+part.to;
-       results.push({code:'UNESCAPED_CURRENCY',severity:'warning',start,end,line:model.map.lineAt(start),
-        message:stolenMathDelimiter?'疑似未转义的美元金额符号 $ 吞并了后续公式定界符；请转义为 \\$':
-         '疑似两处未转义的美元金额符号 $ 被误配对为行内公式；若表示金额请转义为 \\$'});
+      const tex=part.tex;
+      const firstNum=FIRST_NUM_RE.exec(tex);
+      if(firstNum){
+       CURRENCY_NUM_Y.lastIndex=part.to;
+       const nextAlsoAmount=CURRENCY_NUM_Y.test(line);
+       const hasTablePipe=(isTable||LEADING_PIPE_RE.test(line))&&UNESCAPED_PIPE_RE.test(tex);
+       const hasBareCjk=BARE_CJK_RE.test(tex)&&!TEX_TEXT_CMD_RE.test(tex);
+       const hasProseBridge=nextAlsoAmount&&PROSE_BRIDGE_RE.test(tex);
+       if(hasTablePipe||(nextAlsoAmount&&hasBareCjk)||hasProseBridge){
+        const stolenMathDelimiter=UNESCAPED_DOLLAR_RE.test(line.slice(part.to));
+        const start=lineStart+part.from,end=stolenMathDelimiter?start+1+firstNum[0].length:lineStart+part.to;
+        results.push({code:'UNESCAPED_CURRENCY',severity:'warning',start,end,line:model.map.lineAt(start),
+         message:stolenMathDelimiter?'疑似未转义的美元金额符号 $ 吞并了后续公式定界符；请转义为 \\$':
+          '疑似两处未转义的美元金额符号 $ 被误配对为行内公式；若表示金额请转义为 \\$'});
+       }
       }
      }
      cursor=part.to;

@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Word 数据交接 · HTML Report Studio</title><meta name="hrs-markdown-sha256" content="59359931fef28a03ae75895750ca32be07086119232da7afc67d2d9efbc70206"><style>/* 主题：原版蓝（blue）——只覆盖颜色 token，由 theme.css 派生 */
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Word 数据交接 · HTML Report Studio</title><meta name="hrs-markdown-sha256" content="603cd5b59c1f6db37cd9af0cb54e0758a9567fdc706fbbfa43c24bd5a38ea6b3"><style>/* 主题：原版蓝（blue）——只覆盖颜色 token，由 theme.css 派生 */
 /* HRS 单一颜色定义 v1（试行）
  * 所有组件只引用 var(--hrs-*)，不再写死色值。
  * 主题切换 = 覆盖本文件的变量。 */
@@ -649,8 +649,8 @@ li.hrs-task-item>p:first-child>input[type="checkbox"]:first-child{margin-left:-1
 .hrs-block-times{display:flex;flex-direction:column;align-items:flex-end;gap:1px;margin:5px 0 9px;color:var(--hrs-muted);font-size:11px;font-weight:400;line-height:1.45;text-align:right;font-variant-numeric:tabular-nums;user-select:none}
 .hrs-block-times time{font:inherit}
 [data-hrs-show-timestamps="0"] .hrs-block-times{display:none!important}
-.source-code-editor .cm-block-times::after{content:attr(data-created) "\A" attr(data-modified);display:block;margin:5px 0 8px;color:var(--hrs-muted);font-family:var(--font-ui,"Microsoft YaHei UI",sans-serif);font-size:11px;font-weight:400;line-height:1.45;white-space:pre;text-align:right;user-select:none;pointer-events:none}
-</style></head><body class="theme-engineering"><div class="docs-shell"><nav class="docs-nav"><div class="docs-brand">R. HTML Report Studio</div><div class="docs-desc">离线文档 · v2.7.0<br>不需要联网，也不会读取你的报告</div><div class="docs-actions"><a href="USER_GUIDE.html">使用手册</a><a href="CHANGELOG_READABLE.html">更新记录</a><a href="MODULE_OVERVIEW.html">模块说明</a></div><a class="level2" href="#section-2">输出模式与模板角色</a>
+.source-code-editor .cm-block-times::after{content:attr(data-created) "\A" attr(data-modified);display:block;padding:5px 0 8px;color:var(--hrs-muted);font-family:var(--font-ui,"Microsoft YaHei UI",sans-serif);font-size:11px;font-weight:400;line-height:1.45;white-space:pre;text-align:right;user-select:none;pointer-events:none}
+</style></head><body class="theme-engineering"><div class="docs-shell"><nav class="docs-nav"><div class="docs-brand">R. HTML Report Studio</div><div class="docs-desc">离线文档 · v2.8.0<br>不需要联网，也不会读取你的报告</div><div class="docs-actions"><a href="USER_GUIDE.html">使用手册</a><a href="CHANGELOG_READABLE.html">更新记录</a><a href="MODULE_OVERVIEW.html">模块说明</a></div><a class="level2" href="#section-2">输出模式与模板角色</a>
 <a class="level2" href="#section-3">编辑入口与源稿提交</a>
 <a class="level2" href="#section-4">笔记降级边界</a>
 <a class="level2" href="#section-5">项目分工与内容来源</a>
@@ -699,11 +699,11 @@ python report_contract.py ir D:\Reports\demo\report.md --output D:\Reports\demo\
 python agent_readonly.py objects D:\Reports\demo\report.md
 python tools/audit_modules.py --check
 </code></pre>
-<p>前两条校验引用附件；IR 输出是派生文件，不覆盖原 Markdown。A0 的七种读取为 <code>summary/objects/get/references/diagnostics/outline/get-block</code>，输出 <code>hrs-agent-read-v1</code> JSON，不写工程、不执行文稿代码。匿名块读取必须携带同一快照的摘要，重复 ID 拒绝歧义，精确条件见<a href="../source_format_v1.md">源规范第6节</a>。</p>
+<p>前两条校验引用附件；IR 输出是派生文件，不覆盖原 Markdown。A0 的八种读取为 <code>summary/objects/get/references/diagnostics/outline/get-block/sections</code>，输出 <code>hrs-agent-read-v1</code> JSON，不写工程、不执行文稿代码。匿名块读取必须携带同一快照的摘要，重复 ID 拒绝歧义，精确条件见<a href="../source_format_v1.md">源规范第6节</a>。</p>
 <p>随包 <code>IR_EXAMPLE_SOURCE.md</code> / <code>IR_EXAMPLE.json</code> 是结构示例，未附四个示意附件。可直接运行的结构读取命令见同一规范第6节；不能把示例的结构读取成功当成完整附件验证成功。<code>sourceContractValid</code> 只是结构入场条件，不证明资源齐全、领域参数正确或下游编译成功。</p>
 <p>输出中的output_blockers是“哪些诊断代码在工程输出中会阻断”的策略集合，并不表示当前存在这些错误；当前是否通过应读取valid/safeToCompile、preflight范围与diagnostics。</p>
 <h2 id="section-7">Agent 调用和提交边界</h2>
-<p>A0七种查询保持只读；block_cli plan生成绑定当前源/范围/资源的候选，显式apply必须携带已审查计划摘要。旧快照、篡改计划、附件变化或文件占用明确失败，调用方不得通过整链重试覆盖原稿。HTML CLI export/recover只使用私有快照和新输出；?programmatic=1提供ready/open/exportHTML，拒绝并发open，不是源写入RPC。</p>
+<p>A0八种查询保持只读；<code>block_cli plan</code>支持<code>--text-file</code>/<code>--stdin</code>单目标编辑及<code>--ops-file</code>/<code>--ops-stdin</code>同快照多块不重叠批次计划，生成绑定当前源/范围/资源的候选并附带<code>fix_hint</code>修复提示，显式<code>apply</code>必须携带已审查计划摘要并在锁内重新定位验证。旧快照、篡改计划、附件变化或文件占用明确失败，调用方不得通过整链重试覆盖原稿。<code>hrs init</code>、<code>hrs asset</code>、<code>hrs schema</code>、<code>hrs skill</code>、<code>hrs word</code>与标准库STDIO服务端<code>hrs mcp</code>复用同一底层实现，保持<code>plan</code>与<code>apply</code>分离且不引入内置模型客户端。HTML CLI export/recover只使用私有快照和新输出；?programmatic=1提供ready/open/exportHTML，拒绝并发open，不是源写入RPC。</p>
 <p>模型只读必要摘要和局部歧义，源文字/文件名/样本内指令均作为数据。Word结构/编号迁移判断继续绑定来源和候选，不能读取测试truth。成熟流程由原程序连续执行到交付/status；确定性转换API调用与AI开发、判断、验收分开，无法取得的精确计量记null/UNAVAILABLE。实际命令参数以各入口--help为准，机器集合与错误保护由test_interfaces_contract验证，测试选择见源码README_TESTS。</p>
 <h2 id="section-8">安全 HTML 与 Word 的边界</h2>
 <p>HRS 可以显示受限 HTML，原标签保存在 Markdown 源块中。HTML 图片的依赖进入现有 assets 审计，HTML 表格用于展示。独立桥接将成对的行内 <code>sub</code>、<code>sup</code>、<code>u</code>、<code>b</code>/<code>strong</code>、<code>i</code>/<code>em</code>、<code>s</code>/<code>strike</code>/<code>del</code> 映射为 Word 文字格式，将 <code>br</code> 映射为换行。<code>kbd</code> 保留文字，<code>mark</code>/<code>span</code> 沿现有去装饰规则，行内注释保留在来源映射中。代码内容保持字面。未知或未配对的行内标签及复杂块级 HTML 按原文写入 Word。HRS 单份 HTML CLI 由 html_cli.py 提供，桥接复用该入口。</p>
@@ -766,7 +766,8 @@ python tools/audit_modules.py --check
 <h3 id="section-10">完整预检与安装命令</h3>
 <p><code>from-docx --mode editable</code> 和 HRS 菜单共用 WPS 事实扫描及图表关联。可重排的同段图片、无表题的图片布局表写入现有图片对象协议。关联表题的数据表保留表格及其图片引用。原生公式按 XML 去重分批核对，旧公式按内嵌字节摘要复用结果。组图和独立公式通过现有 HRS 页面接口成批序列化。局部转换差异随回执，源 Word 随新工程交付。</p>
 <p>自身导出件的可用同名.docx.hrs-bridge.json仍用于精确恢复；自动映射缺失、损坏或不适用于当前内容时，普通导入按当前Word建立新身份并说明差异，不恢复旧文字覆盖当前编辑。CLI显式from-docx --mode roundtrip及显式来源映射继续核对原身份；--mode editable与HRS菜单使用兼容导入。不能读取的文件/损坏包、资源上限、来源变化、取消和目标已存在仍明确失败；原件和当前稿不改写。 HRS仅允许同源用户操作和原生文件选择，后续绑定job_token/序号/新工程目录；不开放Agent任意文件写入。Word内容读取、冻结、暂存清单和回执生成、来源复核及工程复制由所选组件的同一Python完成。工程已生成/保存之后，临时目录清理失败不会改成导入失败。仍被占用的自有临时目录进入本次服务的延后清理队列，下次导入或退出时再尝试；持续占用时可能暂留系统Temp。真正的读取、写入、校验或保存失败仍保留原错误，提示具体阶段和路径，保护原件及当前稿；不通过整链重试掩盖问题。</p>
-<p>标准安装后的hrs capabilities返回命令/副作用/可选依赖。hrs read ACTION SOURCE委托原A0；hrs plan .../hrs apply ...委托原块提交；hrs html export/recover ...委托原HTML引擎。完整预检使用hrs check PROJECT --render-profile engineering --browser BROWSER，复用页面Marked/脚注及输出策略，并检查附件，返回hrs-output-preflight-v1、完整范围、源摘要和diagnostics；失败非零退出，源不写。未安装Playwright/未提供本机浏览器时明确失败，不安装依赖或退回成“检查通过”。</p>
+<p>标准安装后的hrs capabilities返回命令/副作用/可选依赖。hrs init/asset/schema/skill/word提供新工程创建、受控附件入库、对象模板、随包技能导出及统一Word桥接调用；hrs mcp提供零依赖STDIO MCP接口；hrs read ACTION SOURCE委托原A0；hrs plan .../hrs apply ...委托原块提交；hrs html export/recover ...委托原HTML引擎。浏览器完整预检使用hrs check PROJECT --render-profile engineering --browser BROWSER，复用页面Marked/脚注及输出策略并检查附件；纯Python快速预检使用hrs check PROJECT --fast，无需Playwright或浏览器即可完成IR契约、工程标题、脚注配对、未转义金额及附件核验，返回 hrs-output-preflight-v1、源摘要、fix_hint 和 diagnostics。调用方通过 fast_check_passed 读取快速结果，通过完整工程预检的 word_compile_ready 决定是否继续编译；失败非零退出，源不写。未传--fast且未安装Playwright/未提供本机浏览器时明确失败，不安装依赖或退回成“检查通过”。</p>
+<p><code>hrs word status</code> 用选定的 Python 实际加载 Word 组件和依赖。调用方可从 <code>native_available</code> 确认加载结果。无头导出另需本机 Chromium 浏览器、Node.js 与 <code>playwright-core</code>，可用性见 <code>available</code>。原生公式转换所用的 Pandoc 路径见 <code>pandoc</code>。</p>
 <p>HTTP /api/validate仅Python源码契约，返回source_contract_valid、preflight.complete=false及保守valid=false/safeToCompile=false。A0相应字段为sourceContractValid。完整页面入口为ReportStudioProgrammatic.check({renderProfile,renderOptions,expectSourceSha256})，仅programmatic=1暴露，返回完整文本检查，互斥/快照约束沿原open/export。页面文本检查本身不扫描磁盘附件，CLI另做附件快照；任何预检都不等于Word装配/Office页面验收。旧客户应迁移结构门槛或调用完整check，不再将旧safeToCompile作为完整检查。</p>
 <h2 id="section-11">输出检查、模板范围和块提交</h2>
 <p>Bridge消费render_profile.py的现行IR标题检查：多个主标题或向下跳级阻止工程输出；手工章号须显式接受当前快照的提醒。自由笔记的隐藏图表编号仅为显示选项，Word始终使用工程模板。</p>
@@ -1105,7 +1106,7 @@ function tableValidate(obj){
 function figureValidate(obj){
  if(!obj||obj.schema!=='report-figure-v1'||typeof obj.id!=='string'||!/^fig-[A-Za-z0-9_-]{1,60}$/.test(obj.id)||typeof obj.caption!=='string'||obj.caption.length>300)throw Error('图形对象 ID 或图题格式无效');
  if(obj.kind==='image'){
-  if(!paths.normalize(obj.src)||paths.normalize(obj.src)!==obj.src||typeof obj.alt!=='string'||obj.alt.length>300)throw Error('图片路径/说明无效');
+  if(!paths.normalize(obj.src)||paths.normalize(obj.src)!==obj.src||(obj.alt!==undefined&&(typeof obj.alt!=='string'||obj.alt.length>300)))throw Error('图片路径/说明无效');
   if(obj.vectorSource!==undefined){
    const match=obj.vectorSource.match(/^assets\/([a-f0-9]{16})\.emf$/i);
    if(!match||!new RegExp(`^assets/${match[1]}\\.(?:png|svg)$`,'i').test(obj.src))throw Error('矢量原图和预览必须同名，预览可以是 SVG 或 PNG');
@@ -1118,6 +1119,7 @@ function figureValidate(obj){
    const source=obj.sourceAsset.match(/^assets\/([a-f0-9]{16})\.(pdf|emf|svg|png|jpe?g|webp)$/i),preview=obj.src.match(/^assets\/([a-f0-9]{16})\.(png|svg|jpe?g|webp)$/i);
    if(!source||!preview||source[1].toLowerCase()!==preview[1].toLowerCase())throw Error('源图与预览必须具有相同资源 ID');
    if(source[2].toLowerCase()==='pdf'&&preview[2].toLowerCase()!=='png')throw Error('PDF 需要 PNG 预览');
+   if(source[2].toLowerCase()==='emf'&&!['png','svg'].includes(preview[2].toLowerCase()))throw Error('EMF 原件只能对应同名 PNG/SVG 预览');
    if(obj.vectorSource&&obj.sourceAsset.toLowerCase()!==obj.vectorSource.toLowerCase())throw Error('新旧矢量原图字段不一致');
   }
   if(obj.rendition!==undefined){
@@ -1296,10 +1298,19 @@ function tableChrome(article,profile='engineering',editTable=null,entries=indexD
 function applyDisplay(article,show=true,showEquations=false,entries=indexDOM(article)){
  article.dataset.hrsShowEquationNumbers=showEquations?'1':'0';
  article.dataset.hrsShowObjectNumbers=show?'1':'0';
+ const xrefsByHref=new Map();
+ for(const link of article.querySelectorAll('a.object-xref')){
+  const href=link.getAttribute('href');
+  if(!href)continue;
+  let list=xrefsByHref.get(href);
+  if(!list){list=[];xrefsByHref.set(href,list);}
+  list.push(link);
+ }
  for(const entry of entries.items){
+  const links=entry.id?xrefsByHref.get('#object-'+entry.id):null;
   if(entry.kind==='equation'){
    entry.node.querySelectorAll('.equation-number').forEach(n=>n.hidden=!showEquations);
-   for(const link of article.querySelectorAll('a.object-xref'))if(link.getAttribute('href')==='#object-'+entry.id)link.textContent=showEquations?entry.label:'该公式';
+   if(links)for(const link of links)link.textContent=showEquations?entry.label:'该公式';
    continue;
   }
   if(!['figure','table'].includes(entry.kind))continue;
@@ -1308,9 +1319,7 @@ function applyDisplay(article,show=true,showEquations=false,entries=indexDOM(art
   const text=caption?.dataset.captionText??'';
   const name=entry.kind==='table'?tableName(entry.node):(text||fallback);
   if(caption)captionDisplay(caption,show?entry.label+(text?'  ':''):'');
-  for(const link of article.querySelectorAll('a.object-xref')){
-   if(link.getAttribute('href')==='#object-'+entry.id)link.textContent=show?entry.label:name;
-  }
+  if(links)for(const link of links)link.textContent=show?entry.label:name;
  }
  article.querySelectorAll('.report-table-wrap').forEach(tableHeading);
  return entries;
@@ -1550,7 +1559,7 @@ function pdfAssetStore(doc,host=root){
   if(!source)throw Error('当前 HTML 没有携带 PDF 原件');
   if(!archive){archive=JSON.parse(source.textContent);if(archive?.format!=='html-report-studio-v2'||archive?.profile?.sourceMode!=='recompilable')throw Error('不是可回编 PDF 资源索引');}
   const items=archive.assetIndex,blobs=archive.blobs;
-  if(!items||typeof items!=='object'||!blobs||typeof blobs!=='object'||Array.isArray(items)||Array.isArray(blobs)||Object.keys(items).length>100||Object.keys(blobs).length>100)throw Error('资源归档索引无效');
+  if(!items||typeof items!=='object'||!blobs||typeof blobs!=='object'||Array.isArray(items)||Array.isArray(blobs)||Object.keys(items).length>2000||Object.keys(blobs).length>2000)throw Error('资源归档索引无效');
   const item=items['assets/'+name],id=item?.blobId;
   if(!/^sha256:[a-f0-9]{64}$/.test(id||''))throw Error('PDF 原件索引不存在或哈希无效');
   const blob=blobs[id];

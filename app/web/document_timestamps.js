@@ -67,8 +67,8 @@ function attach(editor){
  editor.view.dispatch({effects:StateEffect.appendConfig.of([field,marks])});
  return {
   get snapshot(){return editor.view.state.field(field).snapshot;},
-  set(snapshot){editor.view.dispatch({effects:set.of(snapshot||null)});},
-  show(value){if(editor.view.state.field(field).visible!==value)editor.view.dispatch({effects:show.of(value)});},
+  set(snapshot){editor.view.dispatch({effects:set.of(snapshot||null)});editor.requestMeasure();},
+  show(value){if(editor.view.state.field(field).visible!==value){editor.view.dispatch({effects:show.of(value)});editor.requestMeasure();}},
   payload(){const snapshot=this.snapshot;return {block_timestamps:snapshot,timestamp_hints:snapshot?.records.map(({key,start,end})=>({key,start,end}))||[]};}
  };
 }

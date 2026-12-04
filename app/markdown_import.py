@@ -30,9 +30,9 @@ def prepare_markdown_import(source, check_image):
     if missing:
         raise ValueError('以下图片缺失或不在 Markdown 所在目录内（'+str(len(missing))+' 项）：\n'+'\n'.join(missing))
     if total>30*1024*1024:raise ValueError('Markdown 图片总量超过 30 MiB')
-    bundle=copy_bundle(text,[root/'assets'],None,source_folder=root)
+    bundle=copy_bundle(text,[root/'assets'],None,source_folder=root,_source_ir=ir)
     bundle['operation']='import'
-    result=paste_bundle(bundle,'',[],None,check_image,source_folder=root)
+    result=paste_bundle(bundle,'',[],None,check_image,source_folder=root,_source_ir=ir)
     return {'kind':'markdown','filename':source.name,'markdown':result['markdown'],
             'assets':{name:base64.b64encode(data).decode('ascii') for name,data in result['assets'].items()},
             'asset_map':result['asset_map'],'image_references':len(references),

@@ -75,14 +75,16 @@ def _vml_extent_emu(node):
 
 
 def _make_inline_drawing(rid, cx=3657600, cy=2743200):
-    xml = (
-        f'<w:drawing xmlns:w="{W}" xmlns:wp="{WP}" xmlns:a="{A}" xmlns:pic="{PIC}" xmlns:r="{R}">'
-        f'<wp:inline><wp:extent cx="{int(cx)}" cy="{int(cy)}"/>'
-        f'<a:graphic><a:graphicData uri="{PIC}">'
-        f'<pic:pic><pic:blipFill><a:blip r:embed="{rid}"/></pic:blipFill></pic:pic>'
-        f'</a:graphicData></a:graphic></wp:inline></w:drawing>'
-    )
-    return E.fromstring(xml)
+    nsmap = {'w': W, 'wp': WP, 'a': A, 'pic': PIC, 'r': R}
+    drawing = E.Element(f'{{{W}}}drawing', nsmap=nsmap)
+    inline = E.SubElement(drawing, f'{{{WP}}}inline')
+    E.SubElement(inline, f'{{{WP}}}extent', {'cx': str(int(cx)), 'cy': str(int(cy))})
+    graphic = E.SubElement(inline, f'{{{A}}}graphic')
+    graphic_data = E.SubElement(graphic, f'{{{A}}}graphicData', {'uri': PIC})
+    pic = E.SubElement(graphic_data, f'{{{PIC}}}pic')
+    blip_fill = E.SubElement(pic, f'{{{PIC}}}blipFill')
+    E.SubElement(blip_fill, f'{{{A}}}blip', {f'{{{R}}}embed': str(rid)})
+    return drawing
 
 
 def _make_pic_drawing(pic_node, default_cx=3657600, default_cy=2743200):

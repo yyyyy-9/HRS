@@ -34,7 +34,7 @@ class EditorFeedback(ManualService):
         self.assertEqual(value(self.page),text)
 
     def test_02_mouse_selection_is_visible_and_copy_preserves_code(self):
-        source(self.page,TEXT);fold_source(self.page,expand=True)
+        source(self.page,TEXT);self.page.wait_for_function("document.querySelector('#save-indicator').textContent.includes('草稿已备份')");fold_source(self.page,expand=True)
         a=TEXT.index('alpha =');b=TEXT.index('print(beta)')-1
         for theme in ('blue','warm','navy'):
             self.page.locator('#color-theme').select_option(theme)

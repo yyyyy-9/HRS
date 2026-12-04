@@ -316,7 +316,7 @@ class PortableHandler(Handler):
     def _write_close_delta(self, delta):
         if not isinstance(delta, dict):
             raise ValueError('关闭补丁必须是对象')
-        did = self._draft_id(delta)
+        did = self.domain.draft_id(delta)
         previous = self.server.read_draft(did)
         for key in ('document_id', 'template', 'base_revision'):
             if delta.get(key) != previous[key]:

@@ -3,13 +3,29 @@
 'use strict';
 function reusable(preview,model,previous,compatible){
  const result=new Map();
- if(!compatible||!previous||previous.blocks.length!==model.map.blocks.length)return result;
- if(previous.blocks.some((r,i)=>r.type!==model.map.blocks[i].type||r.objectId!==model.map.blocks[i].objectId))return result;
+ if(!compatible||!previous)return result;
+ const byIndex=new Map(),pool=new Map(),claimed=new Set();
  for(const node of preview.children){
-  const record=model.map.blocks[Number(node.dataset.mapIndex)];
-  if(!record||!['paragraph','blockquote'].includes(record.type)||record.raw!==node._sourceRaw)continue;
-  if(/[\[$\\@<]/.test(record.raw)||node.querySelector('a,img,svg,math,input,pre,[contenteditable="true"],.report-table-wrap'))continue;
-  result.set(record.index,node);
+  const type=node.dataset?.type,raw=node._sourceRaw;
+  if(!['paragraph','blockquote'].includes(type)||typeof raw!=='string'||/[\[$\\@<]/.test(raw))continue;
+  if(node.querySelector('a,img,svg,math,input,pre,[contenteditable="true"],.report-table-wrap'))continue;
+  byIndex.set(Number(node.dataset.mapIndex),node);
+  const key=type+'\u0000'+raw;
+  let list=pool.get(key);if(!list){list=[];pool.set(key,list);}
+  list.push(node);
+ }
+ for(const list of pool.values())list.reverse();
+ for(const record of model.map.blocks){
+  if(!['paragraph','blockquote'].includes(record.type)||/[\[$\\@<]/.test(record.raw))continue;
+  const direct=byIndex.get(record.index);
+  if(direct&&!claimed.has(direct)&&direct.dataset.type===record.type&&direct._sourceRaw===record.raw){
+   claimed.add(direct);result.set(record.index,direct);continue;
+  }
+  const list=pool.get(record.type+'\u0000'+record.raw);
+  while(list?.length){
+   const candidate=list.pop();
+   if(!claimed.has(candidate)){claimed.add(candidate);result.set(record.index,candidate);break;}
+  }
  }
  return result;
 }
@@ -17,16 +33,34 @@ function reusable(preview,model,previous,compatible){
  * they are rebound at commit, never by moving the currently displayed nodes
  * into an asynchronous staging tree. Interactive objects keep the leaf path. */
 function prepareMath(preview,staged,compatible){
- const previous=compatible?new Map(Array.from(preview.children,node=>[node.dataset.mapIndex,node])):null;
+ const previous=compatible?new Map():null,mathPool=compatible?new Map():null,claimed=new Set();
+ if(compatible){
+  for(const node of preview.children){
+   if(!node.isConnected||!node._mathSignature||node.querySelector('.math-error,[contenteditable="true"]'))continue;
+   previous.set(node.dataset.mapIndex,node);
+   const key=node.dataset.type+'\u0000'+node._sourceRaw+'\u0000'+node._mathSignature;
+   let list=mathPool.get(key);if(!list){list=[];mathPool.set(key,list);}
+   list.push(node);
+  }
+  for(const list of mathPool.values())list.reverse();
+ }
  for(const block of staged.children){
   if(!['paragraph','blockquote','list','reportEquation'].includes(block.dataset.type)||
      !block.querySelector('.markdown-math')||block.querySelector('a,input,pre,img,table,math,.object-xref-invalid,[data-hrs-footnote-ref]'))continue;
   const copy=block.cloneNode(true);
   copy.querySelectorAll('.markdown-math').forEach(span=>span.removeAttribute('data-math-id'));
   block._mathSignature=copy.innerHTML;
-  const old=previous?.get(block.dataset.mapIndex);
-  if(old?.isConnected&&old.dataset.type===block.dataset.type&&old._sourceRaw===block._sourceRaw&&
-     old._mathSignature===block._mathSignature&&!old.querySelector('.math-error,[contenteditable="true"]'))block._reuseMath=old;
+  if(!compatible)continue;
+  let old=previous.get(block.dataset.mapIndex);
+  if(!(old&&!claimed.has(old)&&old.dataset.type===block.dataset.type&&old._sourceRaw===block._sourceRaw&&old._mathSignature===block._mathSignature)){
+   old=null;
+   const list=mathPool.get(block.dataset.type+'\u0000'+block._sourceRaw+'\u0000'+block._mathSignature);
+   while(list?.length){
+    const candidate=list.pop();
+    if(!claimed.has(candidate)){old=candidate;break;}
+   }
+  }
+  if(old){claimed.add(old);block._reuseMath=old;}
  }
  if(!compatible)return;
  // Live output is already part of the document's working set, even when a
@@ -46,6 +80,8 @@ function prepareMath(preview,staged,compatible){
  }
 }
 function updateSource(old,node){
+ if(old.id!==node.id)old.id=node.id;
+ if(old.className!==node.className)old.className=node.className;
  for(const key of Object.keys(old.dataset))if(!(key in node.dataset))delete old.dataset[key];
  for(const [key,value] of Object.entries(node.dataset))if(old.dataset[key]!==value)old.dataset[key]=value;
  old._sourceRaw=node._sourceRaw;old._sourceDocument=node._sourceDocument;
@@ -93,7 +129,7 @@ function commit(preview,staged,{resources=false}={}){
  const counts=resources?reuseResources(preview,staged,retained):{images:0,formulas:0};let prose=0;
  const wantedNodes=nodes.map(n=>{
   const old=n._reuseExisting;
-  if(!old||n.innerHTML!==old.innerHTML)return n;
+  if(!old||(n.childNodes.length>0&&n.innerHTML!==old.innerHTML))return n;
   prose++;
   updateSource(old,n);
   return old;

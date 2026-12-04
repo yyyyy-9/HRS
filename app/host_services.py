@@ -1,15 +1,49 @@
-"""Optional private desktop print transport; document/output rules stay in studio.
+"""Browser selection and optional private desktop print transport; document/output rules stay in studio.
 
 Only the owning desktop process supplies this capability via its child environment.
 It is never returned to a page or accepted from a document/API request.
 """
 import json
 import os
+import shutil
 import threading
 from pathlib import Path
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 DESKTOP_PROTOCOL=json.loads(Path(__file__).with_name('host_capabilities.json').read_text('utf8'))['desktop_protocol']
+
+
+def pick_browser() -> str | None:
+    override=os.environ.get('STUDIO_BROWSER_PATH')
+    if override:
+        if Path(override).is_file():return str(Path(override))
+        raise ValueError('STUDIO_BROWSER_PATH 指向的浏览器不存在')
+
+    # Windows portable: prefer installed Google Chrome before any older Edge.
+    # This changes browser selection only, not the JavaScript/runtime contracts.
+    if os.name=='nt':
+        for envvar in ('PROGRAMFILES','PROGRAMFILES(X86)','LOCALAPPDATA'):
+            home=os.environ.get(envvar)
+            if not home:continue
+            chrome=Path(home)/'Google/Chrome/Application/chrome.exe'
+            if chrome.is_file():return str(chrome)
+
+    for name in ('chrome','chrome.exe','google-chrome','google-chrome-stable',
+                 'chromium','chromium-browser'):
+        found=shutil.which(name)
+        if found:return found
+
+    # Keep Edge as a fallback when Chrome/Chromium is not installed.
+    for name in ('msedge','msedge.exe'):
+        found=shutil.which(name)
+        if found:return found
+    if os.name=='nt':
+        for envvar in ('PROGRAMFILES','PROGRAMFILES(X86)','LOCALAPPDATA'):
+            home=os.environ.get(envvar)
+            if not home:continue
+            edge=Path(home)/'Microsoft/Edge/Application/msedge.exe'
+            if edge.is_file():return str(edge)
+    return None
 
 
 def desktop_bridge():

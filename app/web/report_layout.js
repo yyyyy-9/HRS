@@ -90,11 +90,19 @@ function groupSnippet(obj){
 }
 
 function heading(raw,depth){
- const line=String(raw).replace(/[\r\n]+$/,''),opening=line.match(/^ {0,3}(#{1,6})[ \t]+/);
- if(!opening||opening[1].length!==depth)return null;
- let body=line.slice(opening[0].length),closing=body.match(/[ \t]+#+[ \t]*$/)?.[0]||'';
- if(closing)body=body.slice(0,-closing.length);
- const anchor=body.match(/[ \t]+\{#([^{}\s]+)\}[ \t]*$/);
+ const trimmed=String(raw).replace(/(?:\r?\n)+$/,''),opening=trimmed.match(/^ {0,3}(#{1,6})(?:[ \t]+|$)/);
+ let body='',closing='';
+ if(opening){
+  if(opening[1].length!==depth)return null;
+  body=trimmed.slice(opening[0].length);
+  closing=body.match(/[ \t]+#+[ \t]*$/)?.[0]||'';
+  if(closing)body=body.slice(0,-closing.length);
+ }else{
+  const setext=(depth===1||depth===2)?trimmed.match(/^ {0,3}([^\r\n]*?)\r?\n {0,3}(=+|-+) *$/):null;
+  if(!setext||(setext[2][0]==='='?1:2)!==depth)return null;
+  body=setext[1];
+ }
+ const anchor=body.match(/(?:^|[ \t]+)\{#([^{}\s]+)\}[ \t]*$/);
  const id=anchor?.[1]||null,valid=!id||/^sec-[A-Za-z0-9_-]{1,60}$/.test(id);
  const title=(anchor?body.slice(0,-anchor[0].length):body).trim();
  return {id,valid,title,anchor:anchor?.[0]||'',closing};

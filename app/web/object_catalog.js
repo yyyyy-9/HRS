@@ -29,7 +29,7 @@ function tableValidate(obj){
 function figureValidate(obj){
  if(!obj||obj.schema!=='report-figure-v1'||typeof obj.id!=='string'||!/^fig-[A-Za-z0-9_-]{1,60}$/.test(obj.id)||typeof obj.caption!=='string'||obj.caption.length>300)throw Error('图形对象 ID 或图题格式无效');
  if(obj.kind==='image'){
-  if(!paths.normalize(obj.src)||paths.normalize(obj.src)!==obj.src||typeof obj.alt!=='string'||obj.alt.length>300)throw Error('图片路径/说明无效');
+  if(!paths.normalize(obj.src)||paths.normalize(obj.src)!==obj.src||(obj.alt!==undefined&&(typeof obj.alt!=='string'||obj.alt.length>300)))throw Error('图片路径/说明无效');
   if(obj.vectorSource!==undefined){
    const match=obj.vectorSource.match(/^assets\/([a-f0-9]{16})\.emf$/i);
    if(!match||!new RegExp(`^assets/${match[1]}\\.(?:png|svg)$`,'i').test(obj.src))throw Error('矢量原图和预览必须同名，预览可以是 SVG 或 PNG');
@@ -42,6 +42,7 @@ function figureValidate(obj){
    const source=obj.sourceAsset.match(/^assets\/([a-f0-9]{16})\.(pdf|emf|svg|png|jpe?g|webp)$/i),preview=obj.src.match(/^assets\/([a-f0-9]{16})\.(png|svg|jpe?g|webp)$/i);
    if(!source||!preview||source[1].toLowerCase()!==preview[1].toLowerCase())throw Error('源图与预览必须具有相同资源 ID');
    if(source[2].toLowerCase()==='pdf'&&preview[2].toLowerCase()!=='png')throw Error('PDF 需要 PNG 预览');
+   if(source[2].toLowerCase()==='emf'&&!['png','svg'].includes(preview[2].toLowerCase()))throw Error('EMF 原件只能对应同名 PNG/SVG 预览');
    if(obj.vectorSource&&obj.sourceAsset.toLowerCase()!==obj.vectorSource.toLowerCase())throw Error('新旧矢量原图字段不一致');
   }
   if(obj.rendition!==undefined){
@@ -220,10 +221,19 @@ function tableChrome(article,profile='engineering',editTable=null,entries=indexD
 function applyDisplay(article,show=true,showEquations=false,entries=indexDOM(article)){
  article.dataset.hrsShowEquationNumbers=showEquations?'1':'0';
  article.dataset.hrsShowObjectNumbers=show?'1':'0';
+ const xrefsByHref=new Map();
+ for(const link of article.querySelectorAll('a.object-xref')){
+  const href=link.getAttribute('href');
+  if(!href)continue;
+  let list=xrefsByHref.get(href);
+  if(!list){list=[];xrefsByHref.set(href,list);}
+  list.push(link);
+ }
  for(const entry of entries.items){
+  const links=entry.id?xrefsByHref.get('#object-'+entry.id):null;
   if(entry.kind==='equation'){
    entry.node.querySelectorAll('.equation-number').forEach(n=>n.hidden=!showEquations);
-   for(const link of article.querySelectorAll('a.object-xref'))if(link.getAttribute('href')==='#object-'+entry.id)link.textContent=showEquations?entry.label:'该公式';
+   if(links)for(const link of links)link.textContent=showEquations?entry.label:'该公式';
    continue;
   }
   if(!['figure','table'].includes(entry.kind))continue;
@@ -232,9 +242,7 @@ function applyDisplay(article,show=true,showEquations=false,entries=indexDOM(art
   const text=caption?.dataset.captionText??'';
   const name=entry.kind==='table'?tableName(entry.node):(text||fallback);
   if(caption)captionDisplay(caption,show?entry.label+(text?'  ':''):'');
-  for(const link of article.querySelectorAll('a.object-xref')){
-   if(link.getAttribute('href')==='#object-'+entry.id)link.textContent=show?entry.label:name;
-  }
+  if(links)for(const link of links)link.textContent=show?entry.label:name;
  }
  article.querySelectorAll('.report-table-wrap').forEach(tableHeading);
  return entries;

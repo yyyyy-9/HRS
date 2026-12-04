@@ -92,6 +92,7 @@ body[data-report-theme="brief"] .paper h2{font-size:18px;margin-top:22px}
 .problem-empty{padding:10px;color:var(--hrs-muted, #7284a1);font-size:12px}
 #bottom-left{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:75%}
 .preview-text-editor{cursor:text}.preview-text-editor[contenteditable="true"]{white-space:pre-wrap;outline:1px solid var(--hrs-line, #9bb4e0);outline-offset:5px;background:var(--hrs-editor, #f6f9ff)}
+.doc-block[data-type="heading"] .preview-text-editor:not([contenteditable="true"]):empty::after{content:"";display:inline-block;width:1.5em;height:1em;vertical-align:text-bottom}
 .paper .preview-text-editor [data-xref-raw]{cursor:pointer;border-bottom:1px dotted var(--hrs-muted, #6a89c5)}
 .xref-id-input{display:block;width:100%;margin-top:15px}.xref-editor-kind select{padding:7px;border:1px solid var(--hrs-line, #d7e0ee);border-radius:5px;color:var(--hrs-brand, #405b80)}
 .source-fold-tool{border:1px solid var(--hrs-line, #e1e7f1);border-radius:5px;background:var(--hrs-editor, #ffffff);color:var(--hrs-text, #6b7e9e);font-size:10px;padding:3px 5px;white-space:nowrap}

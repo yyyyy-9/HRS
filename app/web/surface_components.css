@@ -245,4 +245,4 @@ li.hrs-task-item>p:first-child>input[type="checkbox"]:first-child{margin-left:-1
 .hrs-block-times{display:flex;flex-direction:column;align-items:flex-end;gap:1px;margin:5px 0 9px;color:var(--hrs-muted);font-size:11px;font-weight:400;line-height:1.45;text-align:right;font-variant-numeric:tabular-nums;user-select:none}
 .hrs-block-times time{font:inherit}
 [data-hrs-show-timestamps="0"] .hrs-block-times{display:none!important}
-.source-code-editor .cm-block-times::after{content:attr(data-created) "\A" attr(data-modified);display:block;margin:5px 0 8px;color:var(--hrs-muted);font-family:var(--font-ui,"Microsoft YaHei UI",sans-serif);font-size:11px;font-weight:400;line-height:1.45;white-space:pre;text-align:right;user-select:none;pointer-events:none}
+.source-code-editor .cm-block-times::after{content:attr(data-created) "\A" attr(data-modified);display:block;padding:5px 0 8px;color:var(--hrs-muted);font-family:var(--font-ui,"Microsoft YaHei UI",sans-serif);font-size:11px;font-weight:400;line-height:1.45;white-space:pre;text-align:right;user-select:none;pointer-events:none}

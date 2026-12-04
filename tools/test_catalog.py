@@ -72,14 +72,14 @@ FEATURES = {
         word_footnotes_browser:FootnotesTables.test_02_all_columns_center_is_one_undoable_edit_for_both_table_kinds'''),
     'source': ('Identity, UTF-16 ranges, references, literal code and semantic parity', '''
         pf133_contract pf133_node pf135_contract pf135_node pf136_node
-        pf136_browser pf137_contract pf137_node source_index_node'''),
-    'agent': ('Read-only Agent queries, explicit plan/apply and transactional refusal', '''
+        pf136_browser pf137_contract pf137_node source_index_node security_and_parity_contract'''),
+    'agent': ('Read-only Agent queries, explicit plan/apply, fast preflight, asset/init/skill/word CLI and STDIO MCP', '''
         pf131_contract pf133_contract pf135_contract pf137_contract
-        block_commit_contract block_save_api_contract html_cli_contract'''),
+        block_commit_contract block_save_api_contract html_cli_contract agent_friendly_contract security_and_parity_contract'''),
     'html': ('Native HTML, safe tags/assets, archives, old reader trust, opt-in API', '''
         preview_follow_browser:PreviewFollow.test_01_quote_single_lines_paragraphs_and_explicit_break_share_offline_style
         pf13_contract pf132_browser pf137_programmatic_browser pf138_html_browser
-        safe_html_contract reader_headings_contract v060_cli_browser html_cli_contract'''),
+        safe_html_contract reader_headings_contract v060_cli_browser html_cli_contract security_and_parity_contract'''),
     'math': ('TeX delimiters, table/paragraph math, literal code, supplied article', '''
         pf132_browser pf133_browser pf133_contract pf133_node pf1310_math_browser'''),
     'theme': ('Canonical settings, six palettes, highlights and output identity', '''
@@ -114,6 +114,8 @@ FEATURES = {
         pf137_contract run_checks_contract test_system_contract interfaces_contract release_contract'''),
     'lifecycle': ('Window credentials, reconnect generations, request drain and control-frame boundary', 'portable_contract'),
     'memory': ('Current-document math reuse, hidden-preview deferral, stale conversion cancellation and cache release across loads', 'memory_browser'),
+    'ui_selfcheck': ('Agent-first headless DOM geometry, dual-path PNG pixel diff, fast-vs-reference differential oracle and pluggable raster OCR',
+                     'ui_selfcheck_contract ui_selfcheck_browser'),
     'distribution': ('Installed command, generated Conda recipe, shared release identity and separate user state',
                      '''distribution_contract release_contract run_checks_contract test_system_contract
                         doc_layout_contract:DocumentationHTTP
@@ -148,7 +150,7 @@ if not Path(__file__).with_name('release_policy.json').is_file():
     FEATURES = {feature: (description, ' '.join(name for name in names.split()
                                               if name.partition(':')[0] != 'release_contract'))
                 for feature, (description, names) in FEATURES.items()
-                if feature != 'desktop_runtime'}
+                if feature not in {'desktop_runtime', 'ui_selfcheck'}}
     GATES.pop('conda_recipe')
 
 

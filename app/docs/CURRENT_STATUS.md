@@ -75,9 +75,9 @@ Word组件中的原生依赖适配Windows x64 CPython3.13；浏览器便携包�
 
 ## 程序接口
 
-A0和/api/validate提供源码契约检查，明确preflight.complete=false；完整输出检查使用hrs check或页面预检。源码契约检查不能代替Word编译或领域内容判断。
+A0 和 `/api/validate` 提供源码契约检查。`hrs check --fast` 通过 `fast_check_passed` 返回源码和附件的检查结果。工程稿交付前运行完整的 `hrs check`，根据 `word_compile_ready` 决定是否继续导出 Word。
 
-plan只产生候选和差异，apply必须显式携带审查摘要，重新核对源稿、范围和资源，复用锁、备份及原子保存。程序不内置模型API客户端，不执行文稿中的代码。
+`plan`支持单目标（`--text-file`/`--stdin`）与同快照多目标不重叠批次（`--ops-file`/`--ops-stdin`），只产生候选、差异与诊断修复提示；`apply`必须显式携带审查摘要，在写锁内重新核对源稿、全部目标范围和资源，复用锁、备份及原子保存。`hrs init`、`hrs asset`、`hrs schema`、`hrs skill`、`hrs word`及标准库STDIO服务端`hrs mcp`共用同一契约，随包内置`hrs-report`技能指南。程序不内置模型API客户端，不执行文稿中的代码。 Python IR解析、前端行内数学词法、SourceMap二分查找与未变预览块增量复用保持大文稿低延迟与UTF-16坐标精确一致。
 
 CLI新输出使用独占创建，写入失败清理自身文件；计划和候选成组清理，无法清理则返回残留路径，旧文件不覆盖。HTML恢复以新工程目录交付为完成点，后续临时清理失败随成功回执提示。成功/失败传输类型分开，保留任务状态的可空error字段。源码与便携发行必须提供对应的组件来源声明。
 
@@ -87,7 +87,7 @@ Windows浏览器便携包使用本地Chromium系浏览器。桌面宿主源码�
 
 任意Word/HTML无损双向转换、跨来源混合合稿和复杂编辑后回编仍按[长期路线](LONG_TERM_ROADMAP.md)逐项扩展。浏览器兼容目标保持Chrome112/Edge92；系统剪贴板、办公软件和实际旧系统环境的边界分别验收，不能以DOM复用保证所有硬件上不闪烁。
 
-标准wheel/sdist以hrstudio为安装分发名，命令仍为hrs，模块为html_report_studio；Python/Conda元数据与公开tag使用同一版本。v1 Conda配方从相同元数据生成，本地与提交版仅来源位置不同。PyPI尚未上传，conda-forge公开安装须等配方审核及频道构建完成；PR本身不等于已发布。自有代码使用GPL-3.0-or-later，依赖和文稿权利见随包LICENSING.md。
+标准 wheel 和源码分发以 `hrstudio` 为包名，命令为 `hrs`，模块为 `html_report_studio`。GitHub Releases 提供对应版本的 wheel，[PyPI](https://pypi.org/project/hrstudio/) 列出该频道已发布的版本。v1 Conda 配方由产品版本生成，公开安装以 conda-forge 实际收录的版本为准。自有代码使用 GPL-3.0-or-later，依赖和文稿权利见 LICENSING.md。
 
 相关入口：[发行记录](HISTORY_INDEX.md) · [发行说明](CHANGELOG_READABLE.md) · [短期计划](SHORT_TERM_PLAN.md)。
 

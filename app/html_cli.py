@@ -80,6 +80,12 @@ def browser_session(project=None, browser=None, theme=None):
             if (project / 'assets').is_dir():
                 shutil.copytree(project / 'assets', target / 'assets', dirs_exist_ok=True)
         class QuietHandler(PortableHandler):
+            protocol_version = 'HTTP/1.1'
+
+            def setup(self):
+                super().setup()
+                self.connection.settimeout(5)
+
             def log_message(self, *args):
                 pass
         server = StudioServer(('127.0.0.1', 0), target, folder / 'workspace')
@@ -247,20 +253,32 @@ def check_project(source,*,browser=None,render_profile=None,accept_numbered_head
 
 
 def check_main(argv=None):
+    for stream in (sys.stdout,sys.stderr):
+        if hasattr(stream,'reconfigure'):stream.reconfigure(encoding='utf8')
     parser=argparse.ArgumentParser(description='Complete HRS text/asset checks; no output document or source writes')
     parser.add_argument('source',type=Path)
     parser.add_argument('--browser',type=Path)
     parser.add_argument('--render-profile',choices=('free','engineering'))
     parser.add_argument('--accept-numbered-headings',action='store_true',help='Accept the manual heading number notice for this input snapshot')
+    parser.add_argument('--fast',action='store_true',help='Check source and assets without a browser. Run the full check to confirm compile readiness.')
     args=parser.parse_args(argv)
     try:
-        result=check_project(args.source,browser=args.browser,render_profile=args.render_profile,
-                             accept_numbered_headings=args.accept_numbered_headings)
+        if args.fast:
+            from fast_preflight import check_fast
+            result=check_fast(args.source,render_profile=args.render_profile,
+                              accept_numbered_headings=args.accept_numbered_headings)
+        else:
+            result=check_project(args.source,browser=args.browser,render_profile=args.render_profile,
+                                 accept_numbered_headings=args.accept_numbered_headings)
     except Exception as error:
         code=getattr(error,'code','SOURCE_UNREADABLE' if isinstance(error,OSError) else 'CHECK_FAILED')
         result={'ok':False,'operation':'check','valid':False,'safeToCompile':False,'word_compile_ready':False,
                 'preflight':{'complete':False},'code':code,'error':str(error)}
+        if args.fast:
+            result['fast_check_passed']=False
     print(json.dumps(result,ensure_ascii=False))
+    if args.fast:
+        return 0 if result.get('fast_check_passed') else 1
     ready=result.get('word_compile_ready') if result.get('preflight',{}).get('scope')=='engineering-text' else result.get('valid')
     return 0 if result.get('ok') and ready else 1
 

@@ -3,7 +3,7 @@
 'use strict';
 function title(token){
  const text=t=>t.tokens?t.tokens.map(text).join(''):t.type==='image'?(t.text||''):t.text??t.raw??'';
- return (token.tokens?.map(text).join('')||token.text||'未命名专题').replace(/\s+\{#sec-[^{}]+\}\s*$/,'').trim();
+ return (token.tokens?.map(text).join('')||token.text||'未命名专题').replace(/(?:^|\s+)\{#sec-[^{}]+\}\s*$/,'').trim();
 }
 function definitionText(key,entry){
  const href=entry.href.replace(/[\\<>]/g,c=>'\\'+c),description=entry.title==null?'':' "'+entry.title.replace(/[\\"]/g,c=>'\\'+c)+'"';

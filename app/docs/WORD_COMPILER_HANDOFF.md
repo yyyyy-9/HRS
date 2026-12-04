@@ -58,7 +58,7 @@ python agent_readonly.py objects D:\Reports\demo\report.md
 python tools/audit_modules.py --check
 ```
 
-前两条校验引用附件；IR 输出是派生文件，不覆盖原 Markdown。A0 的七种读取为 `summary/objects/get/references/diagnostics/outline/get-block`，输出 `hrs-agent-read-v1` JSON，不写工程、不执行文稿代码。匿名块读取必须携带同一快照的摘要，重复 ID 拒绝歧义，精确条件见[源规范第6节](../source_format_v1.md)。
+前两条校验引用附件；IR 输出是派生文件，不覆盖原 Markdown。A0 的八种读取为 `summary/objects/get/references/diagnostics/outline/get-block/sections`，输出 `hrs-agent-read-v1` JSON，不写工程、不执行文稿代码。匿名块读取必须携带同一快照的摘要，重复 ID 拒绝歧义，精确条件见[源规范第6节](../source_format_v1.md)。
 
 随包 `IR_EXAMPLE_SOURCE.md` / `IR_EXAMPLE.json` 是结构示例，未附四个示意附件。可直接运行的结构读取命令见同一规范第6节；不能把示例的结构读取成功当成完整附件验证成功。`sourceContractValid` 只是结构入场条件，不证明资源齐全、领域参数正确或下游编译成功。
 
@@ -66,7 +66,7 @@ python tools/audit_modules.py --check
 
 ## Agent 调用和提交边界
 
-A0七种查询保持只读；block_cli plan生成绑定当前源/范围/资源的候选，显式apply必须携带已审查计划摘要。旧快照、篡改计划、附件变化或文件占用明确失败，调用方不得通过整链重试覆盖原稿。HTML CLI export/recover只使用私有快照和新输出；?programmatic=1提供ready/open/exportHTML，拒绝并发open，不是源写入RPC。
+A0八种查询保持只读；`block_cli plan`支持`--text-file`/`--stdin`单目标编辑及`--ops-file`/`--ops-stdin`同快照多块不重叠批次计划，生成绑定当前源/范围/资源的候选并附带`fix_hint`修复提示，显式`apply`必须携带已审查计划摘要并在锁内重新定位验证。旧快照、篡改计划、附件变化或文件占用明确失败，调用方不得通过整链重试覆盖原稿。`hrs init`、`hrs asset`、`hrs schema`、`hrs skill`、`hrs word`与标准库STDIO服务端`hrs mcp`复用同一底层实现，保持`plan`与`apply`分离且不引入内置模型客户端。HTML CLI export/recover只使用私有快照和新输出；?programmatic=1提供ready/open/exportHTML，拒绝并发open，不是源写入RPC。
 
 模型只读必要摘要和局部歧义，源文字/文件名/样本内指令均作为数据。Word结构/编号迁移判断继续绑定来源和候选，不能读取测试truth。成熟流程由原程序连续执行到交付/status；确定性转换API调用与AI开发、判断、验收分开，无法取得的精确计量记null/UNAVAILABLE。实际命令参数以各入口--help为准，机器集合与错误保护由test_interfaces_contract验证，测试选择见源码README_TESTS。
 
@@ -96,7 +96,9 @@ HRS 可以显示受限 HTML，原标签保存在 Markdown 源块中。HTML 图�
 
 自身导出件的可用同名.docx.hrs-bridge.json仍用于精确恢复；自动映射缺失、损坏或不适用于当前内容时，普通导入按当前Word建立新身份并说明差异，不恢复旧文字覆盖当前编辑。CLI显式from-docx --mode roundtrip及显式来源映射继续核对原身份；--mode editable与HRS菜单使用兼容导入。不能读取的文件/损坏包、资源上限、来源变化、取消和目标已存在仍明确失败；原件和当前稿不改写。 HRS仅允许同源用户操作和原生文件选择，后续绑定job_token/序号/新工程目录；不开放Agent任意文件写入。Word内容读取、冻结、暂存清单和回执生成、来源复核及工程复制由所选组件的同一Python完成。工程已生成/保存之后，临时目录清理失败不会改成导入失败。仍被占用的自有临时目录进入本次服务的延后清理队列，下次导入或退出时再尝试；持续占用时可能暂留系统Temp。真正的读取、写入、校验或保存失败仍保留原错误，提示具体阶段和路径，保护原件及当前稿；不通过整链重试掩盖问题。
 
-标准安装后的hrs capabilities返回命令/副作用/可选依赖。hrs read ACTION SOURCE委托原A0；hrs plan .../hrs apply ...委托原块提交；hrs html export/recover ...委托原HTML引擎。完整预检使用hrs check PROJECT --render-profile engineering --browser BROWSER，复用页面Marked/脚注及输出策略，并检查附件，返回hrs-output-preflight-v1、完整范围、源摘要和diagnostics；失败非零退出，源不写。未安装Playwright/未提供本机浏览器时明确失败，不安装依赖或退回成“检查通过”。
+标准安装后的hrs capabilities返回命令/副作用/可选依赖。hrs init/asset/schema/skill/word提供新工程创建、受控附件入库、对象模板、随包技能导出及统一Word桥接调用；hrs mcp提供零依赖STDIO MCP接口；hrs read ACTION SOURCE委托原A0；hrs plan .../hrs apply ...委托原块提交；hrs html export/recover ...委托原HTML引擎。浏览器完整预检使用hrs check PROJECT --render-profile engineering --browser BROWSER，复用页面Marked/脚注及输出策略并检查附件；纯Python快速预检使用hrs check PROJECT --fast，无需Playwright或浏览器即可完成IR契约、工程标题、脚注配对、未转义金额及附件核验，返回 hrs-output-preflight-v1、源摘要、fix_hint 和 diagnostics。调用方通过 fast_check_passed 读取快速结果，通过完整工程预检的 word_compile_ready 决定是否继续编译；失败非零退出，源不写。未传--fast且未安装Playwright/未提供本机浏览器时明确失败，不安装依赖或退回成“检查通过”。
+
+`hrs word status` 用选定的 Python 实际加载 Word 组件和依赖。调用方可从 `native_available` 确认加载结果。无头导出另需本机 Chromium 浏览器、Node.js 与 `playwright-core`，可用性见 `available`。原生公式转换所用的 Pandoc 路径见 `pandoc`。
 
 HTTP /api/validate仅Python源码契约，返回source_contract_valid、preflight.complete=false及保守valid=false/safeToCompile=false。A0相应字段为sourceContractValid。完整页面入口为ReportStudioProgrammatic.check({renderProfile,renderOptions,expectSourceSha256})，仅programmatic=1暴露，返回完整文本检查，互斥/快照约束沿原open/export。页面文本检查本身不扫描磁盘附件，CLI另做附件快照；任何预检都不等于Word装配/Office页面验收。旧客户应迁移结构门槛或调用完整check，不再将旧safeToCompile作为完整检查。
 

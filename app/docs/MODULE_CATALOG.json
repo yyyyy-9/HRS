@@ -1,6 +1,6 @@
 {
   "catalog_format": "hrs-module-catalog-v1",
-  "app_baseline": "2.7.0 R5",
+  "app_baseline": "2.8.0 R1",
   "scope": "source tree only; no external report files are opened",
   "caveat": "This is an interface index, not a Python import dependency graph or a DOCX compiler.",
   "items": [
@@ -39,8 +39,8 @@
       "output": "source/preview display only",
       "side_effects": "no independent clock or Markdown write",
       "word_pipeline_role": "display-only",
-      "bytes": 4701,
-      "sha256": "dc911547249c1d128f62387189aac5656f88dfd472043e71e6a1cbe0febb9249",
+      "bytes": 4751,
+      "sha256": "dbcd70eadc95b1884c17f55a906a711f1f82454358104fdfeabc2b3afeb0c70e",
       "review_flags": []
     },
     {
@@ -77,8 +77,8 @@
       "output": "validated resource / safe SVG",
       "side_effects": "no IO or service state",
       "word_pipeline_role": "not-semantic",
-      "bytes": 11310,
-      "sha256": "1071bdaa47c3f3799c31fa3c95854ce41f931c07dfa2ce016b86242424148d9d",
+      "bytes": 12143,
+      "sha256": "1d2b5cc95eb813aed9a0ca6aa423839dce98c62b62bf2ba50520456d5dbcf028",
       "review_flags": []
     },
     {
@@ -134,8 +134,8 @@
       "output": "UTF-16 scoped candidate range",
       "side_effects": "read-only",
       "word_pipeline_role": "primary",
-      "bytes": 1932,
-      "sha256": "bda60b3c5609d7512b04dff5b2d6e03a031094c397184edf8a09a6061099e664",
+      "bytes": 2258,
+      "sha256": "248d9a06dee59a3a23111d570e5f063afb6c786944f369750e9c85af4199ba35",
       "review_flags": []
     },
     {
@@ -224,8 +224,8 @@
       "output": "registered file identity, canonical newline bytes and guarded native commit",
       "side_effects": "explicit save or project conversion; shared atomic commit",
       "word_pipeline_role": "not-semantic",
-      "bytes": 4835,
-      "sha256": "0db90432ae597b164bfe4b59c9f47eda7c0b9098e50d8507bab606ee94f3ef82",
+      "bytes": 5002,
+      "sha256": "bdda8799b52fe07e311c74753c63289cc7bca812e9ab488f56f9f7f351a9d347",
       "review_flags": []
     },
     {
@@ -242,8 +242,8 @@
       "output": "checked native-open target",
       "side_effects": "explicit native navigation only; no target content reads or source edits",
       "word_pipeline_role": "exclude",
-      "bytes": 2946,
-      "sha256": "62532c3b6f852a41c300f84c70dd91317afbded7c5cf3a6f352777d58eea5eb3",
+      "bytes": 3973,
+      "sha256": "8f457750655e930c0abe0598b8a9adf72a73c3e7ce845ebf52613f08ff6d98b8",
       "review_flags": []
     },
     {
@@ -294,8 +294,8 @@
       "output": "native PDF / owner-bound lifecycle",
       "side_effects": "explicit print and owned leases only; never source or arbitrary output",
       "word_pipeline_role": "not-semantic",
-      "bytes": 3776,
-      "sha256": "6aabcba995660b17b8c3af227c54832dbccf32077d4265c40d8d4b637864268e",
+      "bytes": 5172,
+      "sha256": "0c65d370221c6a4ff0c08699568b61541e61e4291ecdf742fbab34f29a280b6b",
       "review_flags": []
     },
     {
@@ -310,8 +310,8 @@
       "output": "complete text preflight receipt",
       "side_effects": "read-only",
       "word_pipeline_role": "entry-check",
-      "bytes": 5288,
-      "sha256": "6161260d59753fb4dc5d3d75af310776f6e8633da4e6d35f281cfc4ebed17879",
+      "bytes": 6208,
+      "sha256": "5e114013da821aa516705b91e8c1ea82a88d5e5eaf9bb28e3d2373215dbf133c",
       "review_flags": []
     },
     {
@@ -345,8 +345,8 @@
       "output": "reconciled preview",
       "side_effects": "DOM only",
       "word_pipeline_role": "display-only",
-      "bytes": 6911,
-      "sha256": "9a681b29a6c18d3c4a4873fa1fc371453a72fccd391c87c83277bd9fa94e2b60",
+      "bytes": 8305,
+      "sha256": "5b38270876f2906b7cc1b89f2da0d4c0b44343a7e4f241194c196863b4d57053",
       "review_flags": []
     },
     {
@@ -431,8 +431,8 @@
       "output": "read-only topic ranges and independently compilable excerpts",
       "side_effects": "source unchanged",
       "word_pipeline_role": "secondary",
-      "bytes": 6911,
-      "sha256": "4891cfd91d9ca694f83c5102a1b82b68df84c7c4590a874fe6f4b59ee68d43fe",
+      "bytes": 6917,
+      "sha256": "618b679ed4501a2843e000f9635f0ab52bb7c692cb536e1c1eb04f860f40a06e",
       "review_flags": []
     },
     {
@@ -482,8 +482,8 @@
       "output": "local host lifecycle or read-only identity/license",
       "side_effects": "start/stop only after explicit action",
       "word_pipeline_role": "not-semantic",
-      "bytes": 4990,
-      "sha256": "914cb4b4bd674ff8c4f2be8da800ce5fc17870ce0bd992e1229da8caa6a732cc",
+      "bytes": 5787,
+      "sha256": "7276bbbac34ee0238d8aee1636c0dead270eebde2c709f0da2c3cf3a68d9ce47",
       "review_flags": []
     },
     {
@@ -613,8 +613,8 @@
       "output": "validated new source and draft assets",
       "side_effects": "writes draft assets after candidate validation",
       "word_pipeline_role": "indirect",
-      "bytes": 11453,
-      "sha256": "472d0b17cf3558ae6ba1371f17892cb48408951419958d0e34e2d3a8b9b994e5",
+      "bytes": 12258,
+      "sha256": "ba36d7659f2c62d2da18b479baf0c222e9b1df64fead74e99a2ab552c1e3514e",
       "review_flags": []
     },
     {
@@ -727,19 +727,98 @@
       "id": "block_commands",
       "path": "block_cli.py",
       "layer": "programmatic-block-write",
-      "responsibility": "plans one existing IR block edit and explicitly applies a reviewed snapshot-bound candidate",
+      "responsibility": "plans single or disjoint batch IR block/section/table-patch edits and explicitly applies a reviewed snapshot-bound candidate",
       "entrypoints": [
         "plan",
+        "plan_batch",
         "write_plan",
         "apply_plan",
         "main"
       ],
-      "input": "source, target, replacement, expected source/plan SHA-256",
+      "input": "source, target or batch operations, replacement/patch, expected source/plan SHA-256",
       "output": "candidate, diff or explicit commit receipt",
       "side_effects": "plan new files; apply original with shared backup/atomic save",
       "word_pipeline_role": "primary",
-      "bytes": 10505,
-      "sha256": "7c225af1b925115b5229b90d2709fe05ab24ff1814d7672e21c3dc80656100a5",
+      "bytes": 18535,
+      "sha256": "4c4ee6ae087c969f6e3bcf3c605237515e8649a38adef5058d00a027e856656e",
+      "review_flags": []
+    },
+    {
+      "id": "table_operations",
+      "path": "table_operations.py",
+      "layer": "table-patching",
+      "responsibility": "row and cell-level patching over report-table JSON and GFM pipe tables while preserving merge spans, alignment and captions",
+      "entrypoints": [
+        "apply_table_patch"
+      ],
+      "input": "parsed IR table block and JSON patch spec",
+      "output": "canonical patched table Markdown",
+      "side_effects": "read-only",
+      "word_pipeline_role": "primary",
+      "bytes": 13318,
+      "sha256": "6b9d8331bd67883754fca44486334ad00627400c05df179f8978141d81a98377",
+      "review_flags": []
+    },
+    {
+      "id": "fast_preflight",
+      "path": "fast_preflight.py",
+      "layer": "output-policy",
+      "responsibility": "zero-browser Python preflight combining IR contract, profile heading checks, footnotes, currency warnings and Agent fix hints",
+      "entrypoints": [
+        "check_fast",
+        "enrich_diagnostics"
+      ],
+      "input": "report.md or project folder and profile options",
+      "output": "hrs-output-preflight-v1 receipt with fix hints",
+      "side_effects": "read-only",
+      "word_pipeline_role": "entry-check",
+      "bytes": 26676,
+      "sha256": "6008471566fbd377619c1e0bbd41e873786b1c4d04af141cdf44fcfea5a826e7",
+      "review_flags": []
+    },
+    {
+      "id": "agent_project",
+      "path": "agent_project.py",
+      "layer": "agent-workspace",
+      "responsibility": "exclusive project init, validated asset intake, canonical object schemas, bundled skill export and Word Bridge CLI delegation",
+      "entrypoints": [
+        "init_project",
+        "list_assets",
+        "add_asset",
+        "get_schema",
+        "skill_command",
+        "discover_word_bridge",
+        "init_main",
+        "asset_main",
+        "schema_main",
+        "skill_main",
+        "word_main"
+      ],
+      "input": "explicit project/asset paths or schema/skill/word arguments",
+      "output": "JSON receipts, validated assets/ snippets or hrs_bridge subprocess result",
+      "side_effects": "writes only explicit new project, project assets or skill export directory; never mutates report.md",
+      "word_pipeline_role": "delegates",
+      "bytes": 30965,
+      "sha256": "2fcf311b08425da5cfbe183d6c0e673c793a6fd4223aa9c52813a5877a5d4d0d",
+      "review_flags": []
+    },
+    {
+      "id": "hrs_mcp_server",
+      "path": "hrs_mcp.py",
+      "layer": "agent-mcp-stdio",
+      "responsibility": "zero-dependency stdlib JSON-RPC 2.0 STDIO MCP server exposing HRS read/schema/init/asset/check_fast/plan/apply/word_status tools",
+      "entrypoints": [
+        "dispatch_tool",
+        "handle_rpc_message",
+        "serve_stdio",
+        "main"
+      ],
+      "input": "JSON-RPC 2.0 STDIO messages",
+      "output": "structured MCP tool/resource responses",
+      "side_effects": "plan and apply remain separate; mutates report.md only on explicit hrs_apply",
+      "word_pipeline_role": "delegates",
+      "bytes": 26912,
+      "sha256": "88e055317d72d747aa9383f499a30caa0b284d376ef077d3b0fb083413808d30",
       "review_flags": []
     },
     {
@@ -786,10 +865,12 @@
       "id": "html_commands",
       "path": "html_cli.py",
       "layer": "programmatic-html",
-      "responsibility": "HRS-owned optional command adapter calling the original renderer/export/archive with private project snapshots",
+      "responsibility": "HRS-owned optional command adapter calling the original renderer/export/archive with private project snapshots or fast Python preflight",
       "entrypoints": [
         "export_html",
         "recover_html",
+        "check_project",
+        "check_main",
         "browser_session",
         "main"
       ],
@@ -797,8 +878,8 @@
       "output": "UTF-8 JSON receipt and new HTML/project",
       "side_effects": "temporary local service/browser; writes explicit new output only",
       "word_pipeline_role": "primary",
-      "bytes": 17372,
-      "sha256": "074b1ca00305b051537f1073f6828734e3945196407264aee3f5e82f1c445320",
+      "bytes": 18199,
+      "sha256": "a02a9969522ee9f20db24d81c7c8258f2ac80487c385a55bf20f54f2eafd2739",
       "review_flags": []
     },
     {
@@ -851,8 +932,8 @@
       "output": "hrs-agent-read-v1 stdout JSON",
       "side_effects": "read-only; no project writes or HTTP RPC",
       "word_pipeline_role": "primary",
-      "bytes": 8053,
-      "sha256": "466f46877f0b31f0c50fdb1dda0f89ac1944346664cf6d65e9ffdf0ea5873080",
+      "bytes": 9360,
+      "sha256": "dd50fecb7e74b8e499bc0c311e3cab7a65f9d9d91a423e0b602861cfedb83d05",
       "review_flags": []
     },
     {
@@ -897,8 +978,8 @@
       "output": "shared screen, print and help CSS component rules",
       "side_effects": "CSS only",
       "word_pipeline_role": "not-semantic",
-      "bytes": 18324,
-      "sha256": "7edaca17c99fd1aadb2d7f58975d08bd713c88d2a7453f293348c29fc5770f11",
+      "bytes": 18325,
+      "sha256": "a2c32d7bbffb75fbcc854913d8db85985d69ae6a52d43373cc0ea2cc4c402a5c",
       "review_flags": []
     },
     {
@@ -930,8 +1011,153 @@
       "output": "JSON IR, errors, dependencies",
       "side_effects": "read-only",
       "word_pipeline_role": "primary",
-      "bytes": 35944,
-      "sha256": "931ab6bd0013f5aef2a1b8cb48a03736fdf7b9795a4edfcbf8b53dcb64937072",
+      "bytes": 47520,
+      "sha256": "ff936a939e268e1477cc1c0adb30eca1982ed35317feb518a0aacfc1a782df55",
+      "review_flags": []
+    },
+    {
+      "id": "object_contracts",
+      "path": "object_contracts.py",
+      "layer": "object-contract",
+      "responsibility": "schema validation for structured tables, image/Mermaid figures and multi-image groups",
+      "entrypoints": [
+        "ContractError",
+        "check_object_id",
+        "validate_table",
+        "validate_figure",
+        "parse_image_group"
+      ],
+      "input": "parsed JSON object or group fence text",
+      "output": "validated normalized object dict or ContractError",
+      "side_effects": "read-only",
+      "word_pipeline_role": "primary",
+      "bytes": 15933,
+      "sha256": "c6fc17f2bb4ed5fa5f44f1d464f2b87f9fbd448126606c95726df343a8a4c8a2",
+      "review_flags": []
+    },
+    {
+      "id": "export_audit",
+      "path": "export_audit.py",
+      "layer": "export-security",
+      "responsibility": "offline HTML delivery CSP/reader audit, headless Chromium PDF print and starter templates",
+      "entrypoints": [
+        "HtmlAudit",
+        "audit_export",
+        "render_pdf",
+        "template_info",
+        "document_title"
+      ],
+      "input": "exported HTML string or temporary HTML file",
+      "output": "verified offline HTML or rendered PDF",
+      "side_effects": "spawns local browser only during explicit PDF render",
+      "word_pipeline_role": "not-semantic",
+      "bytes": 13611,
+      "sha256": "f8e7c396298c939dcf6c8251969321b0b3c818f17b5d130ee2213156f9f7992d",
+      "review_flags": []
+    },
+    {
+      "id": "studio_notices",
+      "path": "studio_notices.py",
+      "layer": "word-diagnostics",
+      "responsibility": "loads and deduplicates Word import recognition and saved export notices per project snapshot",
+      "entrypoints": [
+        "read_word_import_notices",
+        "load_word_notices"
+      ],
+      "input": "project directory and current report.md bytes",
+      "output": "filtered unacknowledged Word notice list",
+      "side_effects": "read-only",
+      "word_pipeline_role": "delegates",
+      "bytes": 4169,
+      "sha256": "54050cd0568ee26a213b166fabed17921bf9e41520ce86004e4062bb0ca378b6",
+      "review_flags": []
+    },
+    {
+      "id": "studio_uploads",
+      "path": "studio_uploads.py",
+      "layer": "resource-import",
+      "responsibility": "decodes and validates image/SVG/PDF/EMF uploads, native clipboard graphics and draft/report imports",
+      "entrypoints": [
+        "native_clipboard_available",
+        "asset_preflight",
+        "retain_draft_assets",
+        "store_clipboard_graphic",
+        "process_upload",
+        "create_imported_draft",
+        "prepare_imported_assets"
+      ],
+      "input": "upload/import request and target draft or project directory",
+      "output": "validated asset files and JSON upload receipt",
+      "side_effects": "writes only authorized draft or staged project assets",
+      "word_pipeline_role": "indirect",
+      "bytes": 12146,
+      "sha256": "a3e499575954c100e6f12b56e40febac72e067f7851157463b210b81ea4e92c1",
+      "review_flags": []
+    },
+    {
+      "id": "studio_domain",
+      "path": "studio_domain.py",
+      "layer": "workspace-domain",
+      "responsibility": "HTTP-independent workspace domain service and typed request-adapter protocol separating project/draft/snapshot/housekeeping logic from HTTP handlers",
+      "entrypoints": [
+        "StudioActionError",
+        "StudioRequestAdapter",
+        "StudioWorkspaceDomain",
+        "resolve_domain"
+      ],
+      "input": "StudioServer runtime and explicit domain requests",
+      "output": "validated project contexts, metadata, housekeeping results or typed StudioActionError",
+      "side_effects": "reads/writes workspace projects and drafts; no HTTP dependency",
+      "word_pipeline_role": "indirect",
+      "bytes": 13193,
+      "sha256": "e0358236722fabd1b984ea697c2026329fb7c5ac164f9f281fb3b69a23857618",
+      "review_flags": []
+    },
+    {
+      "id": "studio_projects",
+      "path": "studio_projects.py",
+      "layer": "project-management",
+      "responsibility": "handles native project open/pick/migrate, direct Markdown mode, Word/file imports, reading packs and asset housekeeping routes via StudioRequestAdapter",
+      "entrypoints": [
+        "import_local_file",
+        "handle_markdown_file_action",
+        "handle_word_import_action",
+        "readpack_open_zip",
+        "readpack_open_folder",
+        "project_pick",
+        "project_migrate",
+        "project_open",
+        "assets_housekeeping_scan"
+      ],
+      "input": "StudioRequestAdapter and explicit user action request",
+      "output": "JSON API response or binary readpack resource",
+      "side_effects": "writes only explicitly chosen project/trash paths",
+      "word_pipeline_role": "indirect",
+      "bytes": 14104,
+      "sha256": "0558e2289278fa9a2779188a4201d750cc45afdb148d438e77c44b27efbda97e",
+      "review_flags": []
+    },
+    {
+      "id": "studio_exports",
+      "path": "studio_exports.py",
+      "layer": "export-transaction",
+      "responsibility": "verifies read-only export snapshots and executes HTML, module ZIP, PDF, Word and temporary report-workspace actions via StudioWorkspaceDomain/StudioRequestAdapter",
+      "entrypoints": [
+        "readonly_export_snapshot",
+        "checked_export_snapshot",
+        "store_html_export",
+        "handle_module_exports",
+        "store_pdf_export",
+        "handle_word_export",
+        "handle_report_workspace",
+        "create_report_workspace"
+      ],
+      "input": "StudioWorkspaceDomain or StudioRequestAdapter and snapshot-bound request",
+      "output": "verified output artifact or workspace receipt",
+      "side_effects": "writes project output/ or owned temporary workspace only",
+      "word_pipeline_role": "delegates",
+      "bytes": 39012,
+      "sha256": "2249158932e8eea782fd0824e0ab09e4e9c325f5e9a7417d8b5645fdfd6c0f0f",
       "review_flags": []
     },
     {
@@ -983,8 +1209,8 @@
       "output": "existing rewritten Markdown and validated asset payload",
       "side_effects": "read-only original",
       "word_pipeline_role": "indirect",
-      "bytes": 2074,
-      "sha256": "d55a9c0ee4b227ba49c2b1c59cd1d60b45cd592175162dd808900fd3fcd39000",
+      "bytes": 2102,
+      "sha256": "75b7e9360b6e95c7ba6af1fe535262df46e3b0d9c4a1f41243ea897ed65019f4",
       "review_flags": []
     },
     {
@@ -1000,11 +1226,9 @@
       "output": "JSON API / binary resources",
       "side_effects": "reads/writes projects and drafts",
       "word_pipeline_role": "do-not-import",
-      "bytes": 125749,
-      "sha256": "773fc5d6a035a470a0ca77c1ea5fabc2a5c2184fdb1b9207ddd0fd9a612c7dbb",
-      "review_flags": [
-        "large-monolithic-module"
-      ]
+      "bytes": 58939,
+      "sha256": "05839517c4a6850b2ec69029c319d707ed43d5132267114b3fac510fbb23ad0e",
+      "review_flags": []
     },
     {
       "id": "native_picker",
@@ -1038,8 +1262,8 @@
       "output": "DOCX and existing Bridge provenance",
       "side_effects": "explicit output and local preference writes",
       "word_pipeline_role": "delegates",
-      "bytes": 25163,
-      "sha256": "929b20a7f8250da1badb0e51d0822db7e401898794ac0516399fb7267beb5efa",
+      "bytes": 25318,
+      "sha256": "5f744b1dfa17d7757a5cc3c3343d2cb2a491ce7f52d7704cedd87a45386cb853",
       "review_flags": []
     },
     {
@@ -1178,8 +1402,8 @@
       "output": "masked text",
       "side_effects": "read-only",
       "word_pipeline_role": "primary",
-      "bytes": 7600,
-      "sha256": "cc9d8b82d22246d6cc9125b9da05747f011dd778f6cc38b69d112152583c28d3",
+      "bytes": 16168,
+      "sha256": "3d85c37a7c48f1303c1b8182542e5709d10379e77492815468b53ebd04bd98d8",
       "review_flags": []
     },
     {
@@ -1215,8 +1439,8 @@
       "output": "server and browser window",
       "side_effects": "service lifecycle",
       "word_pipeline_role": "exclude",
-      "bytes": 22792,
-      "sha256": "b8c29a28c5b5d885445986c13e487651e92ab440e8e984bb72a0e4c6d95261e5",
+      "bytes": 22798,
+      "sha256": "5156860e26d0ad1805238800984cfd5c3041b7cbb80abef293649deded255d22",
       "review_flags": []
     },
     {
@@ -1285,11 +1509,195 @@
       "output": "visual preview and UI events",
       "side_effects": "modifies editor state via explicit action",
       "word_pipeline_role": "never-source-of-truth",
-      "bytes": 286381,
-      "sha256": "436e8531e053efcebe087118a948375ea3f53304e3a01f4344e4f93b10f662f2",
-      "review_flags": [
-        "large-monolithic-module"
-      ]
+      "bytes": 72707,
+      "sha256": "f51899ab35d456d43c37854dbb7674a7f560b2641ffc0a107a5b9ac99886232d",
+      "review_flags": []
+    },
+    {
+      "id": "editor_chrome",
+      "path": "web/editor_chrome.js",
+      "layer": "browser-ui",
+      "responsibility": "toast notifications, accessible modal dialog, topbar/tool dropdown menus and undo/redo history controller",
+      "entrypoints": [
+        "create",
+        "modalTextarea",
+        "historyKey",
+        "initTopMenus",
+        "initToolPickers"
+      ],
+      "input": "editor state and CodeMirror transactions",
+      "output": "modal promises, toast alerts and undo/redo dispatches",
+      "side_effects": "temporary DOM and in-memory window history",
+      "word_pipeline_role": "never-source-of-truth",
+      "bytes": 14452,
+      "sha256": "5e69d9f959b75ce2b69b6a39ac86551687a8fa978e7d69eba3223319cd9a1a6f",
+      "review_flags": []
+    },
+    {
+      "id": "math_typeset",
+      "path": "web/math_typeset.js",
+      "layer": "presentation",
+      "responsibility": "offline TeX command guard, inline math masking, bounded LRU MathJax SVG cache with time-sliced yielding and formula modal trigger",
+      "entrypoints": [
+        "checkTeX",
+        "makeMathElement",
+        "replaceMathMarkers",
+        "create"
+      ],
+      "input": "Markdown text or staged preview DOM",
+      "output": "MathJax SVG nodes and formula edit transactions",
+      "side_effects": "bounded in-memory SVG cache and DOM updates",
+      "word_pipeline_role": "display-only",
+      "bytes": 9069,
+      "sha256": "ab42c487b7acb6401160e8f052891ca370a9ee77893ddae348c21bd2b396e82c",
+      "review_flags": []
+    },
+    {
+      "id": "table_cards",
+      "path": "web/table_cards.js",
+      "layer": "browser-ui",
+      "responsibility": "structured and GFM pipe table cards, syntax-highlighted Markdown view, rectangular TSV copy and table edit/convert dialogs",
+      "entrypoints": [
+        "tableToTSV",
+        "highlightPipeSource",
+        "highlightTableSource",
+        "attachTableCard",
+        "copyPlainToClipboard",
+        "create"
+      ],
+      "input": "validated table model or preview table block",
+      "output": "interactive table card DOM, TSV clipboard text or converted source",
+      "side_effects": "DOM and explicit source range replacement",
+      "word_pipeline_role": "never-source-of-truth",
+      "bytes": 16764,
+      "sha256": "0dabce2681b29eedf2fc4f0b6ad2dfccba859881fcb69d9fbd13ae34d2878783",
+      "review_flags": []
+    },
+    {
+      "id": "figure_dialogs",
+      "path": "web/figure_dialogs.js",
+      "layer": "browser-ui",
+      "responsibility": "single-figure, multi-image group and Mermaid/Pele diagram editors plus file upload and native graphic paste flows",
+      "entrypoints": [
+        "figureSnippet",
+        "parseFigureBlock",
+        "fileToB64",
+        "blobToB64",
+        "create"
+      ],
+      "input": "figure/group model, browser File or native clipboard event",
+      "output": "figure DOM, uploaded draft asset or updated Markdown fence",
+      "side_effects": "explicit upload POST and editor transaction",
+      "word_pipeline_role": "never-source-of-truth",
+      "bytes": 34816,
+      "sha256": "91ce16c9e62646af4aa2e9ec3708c69164605598ab2199d6e93ab94ec3609968",
+      "review_flags": []
+    },
+    {
+      "id": "preview_editor",
+      "path": "web/preview_editor.js",
+      "layer": "browser-ui",
+      "responsibility": "inline contentEditable prose/heading/list editor, inline caption editor, preview Markdown copy and preview click/lightbox bindings",
+      "entrypoints": [
+        "create"
+      ],
+      "input": "rendered preview DOM and SourceMap frames",
+      "output": "synchronized editor selection or single-block Markdown update",
+      "side_effects": "DOM and explicit source edit",
+      "word_pipeline_role": "never-source-of-truth",
+      "bytes": 28346,
+      "sha256": "7f438c17c030d4139e3b30c72b65daff66d3d4e0d1c2fc3cc975e9b3705d6257",
+      "review_flags": []
+    },
+    {
+      "id": "preview_navigation",
+      "path": "web/preview_navigation.js",
+      "layer": "browser-ui",
+      "responsibility": "preview viewport anchor preservation, cross-pane source/preview location, edit highlight follow and ScrollFollow setup",
+      "entrypoints": [
+        "previewViewportAnchor",
+        "restorePreviewViewport",
+        "locateRange",
+        "initScrollFollow",
+        "create"
+      ],
+      "input": "current SourceMap, preview DOM and editor viewport",
+      "output": "synchronized scroll position and navigation highlights",
+      "side_effects": "DOM scroll and temporary highlight state",
+      "word_pipeline_role": "never-source-of-truth",
+      "bytes": 11600,
+      "sha256": "21b44744aaafeecfea2bfe1159756b3a39de20682b58cc29d4ce0341f9e5e028",
+      "review_flags": []
+    },
+    {
+      "id": "document_check_ui",
+      "path": "web/document_check_ui.js",
+      "layer": "browser-ui",
+      "responsibility": "live debounced preflight check panel, Word import/export notice jump and acknowledgement, and reversible quick-fixes",
+      "entrypoints": [
+        "resolveWordNoticeTarget",
+        "create"
+      ],
+      "input": "preflight receipt, Word notices and current SourceMap",
+      "output": "interactive problem list and quick-fix source transactions",
+      "side_effects": "DOM and explicit quick-fix/ack requests",
+      "word_pipeline_role": "never-source-of-truth",
+      "bytes": 12905,
+      "sha256": "f89e030ead1a712a9d84ac65e6372d0ea2b3aa7f1cb8df658fb130e7affe3780",
+      "review_flags": []
+    },
+    {
+      "id": "html_exporter",
+      "path": "web/html_exporter.js",
+      "layer": "export-ui",
+      "responsibility": "builds standalone/recompilable single-file HTML, multi-topic ZIP modules, PDF/print snapshots and optional asset housekeeping UI",
+      "entrypoints": [
+        "displayedAssetNames",
+        "figureWidthMm",
+        "downloadBlob",
+        "create"
+      ],
+      "input": "frozen document view, verified project assets and theme CSS",
+      "output": "audited standalone HTML/PDF output request",
+      "side_effects": "temporary DOM clone and explicit export POST",
+      "word_pipeline_role": "never-source-of-truth",
+      "bytes": 38284,
+      "sha256": "8bdfcff2b977c518d60202ec649dee0a3ec718a96ec15ea2cfa9b67dadf1a027",
+      "review_flags": []
+    },
+    {
+      "id": "project_lifecycle",
+      "path": "web/project_lifecycle.js",
+      "layer": "browser-ui",
+      "responsibility": "manages document load/save/draft-recovery, project folder selection/migration, direct Markdown mode, Word/file imports and temporary report workspaces",
+      "entrypoints": [
+        "create"
+      ],
+      "input": "document/draft metadata and explicit user file actions",
+      "output": "synchronized editor session, saved revision or switched workspace",
+      "side_effects": "explicit local API calls and UI leases",
+      "word_pipeline_role": "never-source-of-truth",
+      "bytes": 40616,
+      "sha256": "01c959744cf744009ad80666f79179e5833362d27e9ccecbfe7d0ca223167831",
+      "review_flags": []
+    },
+    {
+      "id": "reference_commands",
+      "path": "web/reference_commands.js",
+      "layer": "browser-ui",
+      "responsibility": "DOM object numbering, section/object cross-reference dialogs and toolbar/snippet authoring commands",
+      "entrypoints": [
+        "referenceLabels",
+        "referenceObjectName",
+        "create"
+      ],
+      "input": "current SourceMap, object catalog and editor selection",
+      "output": "numbered preview DOM and single-transaction source edits",
+      "side_effects": "DOM and explicit source transactions",
+      "word_pipeline_role": "never-source-of-truth",
+      "bytes": 27437,
+      "sha256": "8923892c9a035620c44019f7d2fb224d14a0dfbf0f0236c71573c6aa10dc7205",
+      "review_flags": []
     },
     {
       "id": "source_blocks",
@@ -1393,8 +1801,8 @@
       "output": "system browser or native document request",
       "side_effects": "explicit external application launch",
       "word_pipeline_role": "exclude",
-      "bytes": 2452,
-      "sha256": "3fd324d77f21185522309be045c004716158ff130c101564b27789c4b44e9c82",
+      "bytes": 3192,
+      "sha256": "fae794b7eaf7011de1d96e8d07a80091fbc48f604fbae0b1527dd30748f28934",
       "review_flags": []
     },
     {
@@ -1432,8 +1840,8 @@
       "output": "source ranges and explicit single-block conversion text",
       "side_effects": "read-only until UI applies edit",
       "word_pipeline_role": "reference",
-      "bytes": 14698,
-      "sha256": "e01c29f94b64a52abc66286643c719ff9c057b2635d066707261a524de944dca",
+      "bytes": 15646,
+      "sha256": "6f9d19022417fb7fda23f994529d02b7a0c639a4eb470fbe28af41cd8c3aa42d",
       "review_flags": []
     },
     {
@@ -1454,8 +1862,8 @@
       "output": "editable logical grid or canonical GFM text",
       "side_effects": "read-only helper and shared lexer registration; caller handles user confirmation",
       "word_pipeline_role": "primary",
-      "bytes": 9050,
-      "sha256": "41f648d832ff271a73414a2f517f73ec6e39f1c34c3f043a57a6a11efadf119c",
+      "bytes": 12209,
+      "sha256": "a7bab3487feb085a2c6c2a175f4d52d5c250ad75d82cf1aa7f806265acf42d12",
       "review_flags": []
     },
     {
@@ -1525,8 +1933,8 @@
       "output": "group model / Markdown snippet",
       "side_effects": "read-only helpers",
       "word_pipeline_role": "secondary",
-      "bytes": 7563,
-      "sha256": "a14338637e434b2c4257f078d9f90abf2dec9bae066eb9251680040aa1e491cb",
+      "bytes": 7808,
+      "sha256": "04024562d01b7043290e9f4cec2fd7c94eced4afb6642f88f6ba498054018d14",
       "review_flags": []
     },
     {
@@ -1558,8 +1966,8 @@
       "output": "$ or \\(...\\) inline / block math token spans",
       "side_effects": "read-only",
       "word_pipeline_role": "secondary",
-      "bytes": 1943,
-      "sha256": "0ec86f6b3da4ca90dfd5700367019feb28f60278ea6615680442cee9b1b87892",
+      "bytes": 2486,
+      "sha256": "5e2651446cd00753b6e34c3e820f4d40e6119d885bfc1222e8dd35226a39b27f",
       "review_flags": []
     },
     {
@@ -1611,8 +2019,8 @@
       "output": "safe standalone SVG with frozen export colors",
       "side_effects": "temporary DOM and bounded render cache",
       "word_pipeline_role": "needs-vector-rendition",
-      "bytes": 8252,
-      "sha256": "009fb69ebf16ba0eae5a97a534187759c84b77520004b0edc97998a4c34df95b",
+      "bytes": 8526,
+      "sha256": "48ebfa2f02af99a41f4a905bbfdfcdad78437803e15fbb123496db9c1da388f3",
       "review_flags": []
     },
     {
@@ -1703,8 +2111,8 @@
       "output": "semantic object counts, numbers, lookup and dependency text",
       "side_effects": "read-only",
       "word_pipeline_role": "primary",
-      "bytes": 15362,
-      "sha256": "d79c8bc866c2ec951276ac457f39fd7dca49c2a913ca94bfa1e3588ea3d52273",
+      "bytes": 15696,
+      "sha256": "4a16babc3496a54cdb98c14a685b2f18be33f31896f4bacf6fe99461989b6ed1",
       "review_flags": []
     },
     {
@@ -1721,8 +2129,8 @@
       "output": "offline reader navigation and copy/fold",
       "side_effects": "DOM-only",
       "word_pipeline_role": "exclude",
-      "bytes": 40521,
-      "sha256": "466be66af6eadebe9b2c787be3bcc151e022c30050221e7a545ef2f0616f9ba2",
+      "bytes": 40523,
+      "sha256": "8c3c09d061941b50327ab04edd3ac76cfc34c861ceb3d9193f8abf8d5e81768b",
       "review_flags": []
     },
     {
@@ -1754,8 +2162,8 @@
       "output": "navigation, copy and zoom controls",
       "side_effects": "DOM only: never mutates source JSON or Markdown",
       "word_pipeline_role": "exclude",
-      "bytes": 64196,
-      "sha256": "ee15eef0de07cd6999d2d77d36d628a0bef149d9a61d2b2653c4060c4c1d412a",
+      "bytes": 64532,
+      "sha256": "6fec7835c814eac44a1f4f651f24db29f3f65c013eec5324e2a5a3179edcc393",
       "review_flags": []
     },
     {
@@ -1813,8 +2221,8 @@
       "output": "CSS layout",
       "side_effects": "CSS only",
       "word_pipeline_role": "not-semantic",
-      "bytes": 68163,
-      "sha256": "5be9aa90d6cee6cf7f12dedc6cbbdcef8054764c98005a004e2113e430f5eadd",
+      "bytes": 68342,
+      "sha256": "67d5111c8d3513b14f54e2c7cf4d722939b4af712930cd6729e4d84bc31e3f84",
       "review_flags": []
     },
     {
@@ -1830,8 +2238,8 @@
       "output": "IR table with precise source ranges",
       "side_effects": "read-only",
       "word_pipeline_role": "primary",
-      "bytes": 5664,
-      "sha256": "1739530e380426bd9eac7bf1e1df71b539306a570d0da0ad533b79cf2840031f",
+      "bytes": 6275,
+      "sha256": "e5ccc7c98ec48e48f829891c108c05dfa24c64e68980c1fff00a8a82a16d8983",
       "review_flags": []
     },
     {
@@ -1846,8 +2254,8 @@
       "output": "equation source record",
       "side_effects": "read-only",
       "word_pipeline_role": "primary",
-      "bytes": 1558,
-      "sha256": "f66f610fcf6bcc234bc114a6accdc9c94a586a81a64fd0993cac625688d168a9",
+      "bytes": 1951,
+      "sha256": "2f95f0c66a19b09c7f66b84bceedd1f9fde2f669c2dc61cd1c2ed9a8893252f6",
       "review_flags": []
     },
     {
@@ -1864,8 +2272,8 @@
       "output": "equation token",
       "side_effects": "read-only helpers",
       "word_pipeline_role": "reference",
-      "bytes": 3580,
-      "sha256": "7b7b1c0040741ecb7a234789f5a880f777cfdfa66623bf935fb5234ca4e23cdb",
+      "bytes": 3763,
+      "sha256": "8b1f9042b0f762bbc531c2c47d9d5c2743fdc6fedc15c373743ae8128fe123cc",
       "review_flags": []
     },
     {

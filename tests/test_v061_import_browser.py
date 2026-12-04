@@ -13,6 +13,34 @@ import studio
 SAMPLE=Path(os.environ.get('HRS_MD_SAMPLE',str(Path(__file__).resolve().parent/'fixtures/fp_hartmann/REPORT.md')))
 
 class LocalImport(ManualService):
+    def test_reference_images_survive_save_export_and_recovery(self):
+        """REF-IMAGE-01: native import follows document definitions into the HTML archive."""
+        svg=b'<svg xmlns="http://www.w3.org/2000/svg" width="16" height="10"><rect width="16" height="10"/></svg>'
+        folder=self.folder/'reference-source';folder.mkdir()
+        (folder/'曲线.svg').write_bytes(svg)
+        raw=('# 曲线记录😀\n\n甲 ![曲线][g]、![g][]、![g]。[查看原件][g]\n\n'
+             '![另图][other]\n\n[g]: 曲线.svg "谱线图"\n[other]: 曲线.svg\n')
+        self.selected=folder/'曲线.md';self.selected.write_bytes(raw.encode())
+        self.click_import()
+        self.page.wait_for_function("()=>{const a=[...document.querySelectorAll('#preview-content img')];a.forEach(i=>i.loading='eager');return a.length===4&&a.every(i=>i.naturalWidth>0)}")
+        self.page.locator('#btn-save').click()
+        self.page.locator('#modal-body input').first.fill('引用式图片')
+        self.page.locator('#modal-ok').click()
+        self.page.locator('.confirm-window button').filter(has_text='确认位置').click()
+        self.page.wait_for_function("document.querySelector('#save-indicator').textContent.includes('已保存')")
+        saved=self.destination/'引用式图片'
+        normalized=(saved/'report.md').read_bytes()
+        self.assertIn('[查看原件][g]',normalized.decode())
+        self.assertIn('[g]: 曲线.svg "谱线图"',normalized.decode())
+        html=self.document.export()
+        output=self.folder/'references.html';output.write_bytes(html.encode())
+        restored=self.folder/'restored-reference'
+        subprocess.run([sys.executable,'-X','utf8','-B',str(Path(studio.__file__).with_name('html_cli.py')),
+                        'recover',str(output),'--output',str(restored)],check=True,capture_output=True,timeout=40)
+        self.assertEqual((restored/'report.md').read_bytes(),normalized)
+        self.assertEqual([p.read_bytes() for p in (restored/'assets').iterdir()],[svg])
+        self.assertEqual(self.selected.read_bytes(),raw.encode())
+
     def setUp(self):
         super().setUp();self.old_picker=getattr(studio,'pick_import_file',None);self.picks=[];self.selected=SAMPLE
         def choose():self.picks.append(True);return self.selected

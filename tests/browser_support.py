@@ -132,6 +132,12 @@ def browser_session():
 
 
 class QuietHandler(PortableHandler):
+    protocol_version = 'HTTP/1.1'
+
+    def setup(self):
+        super().setup()
+        self.connection.settimeout(5)
+
     def log_message(self, *args):
         pass
 

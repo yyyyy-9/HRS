@@ -85,6 +85,8 @@ function instance(prepared,live,graph){
  return new XMLSerializer().serializeToString(node);
 }
 async function equation(tex,size){
+ if(root.ReportMathTypeset?.checkTeX)root.ReportMathTypeset.checkTeX(tex);
+ else if(/\\(?:href|url|require|includegraphics|htmlClass|htmlId|htmlStyle|htmlData|html)\b/i.test(tex))throw Error('出于离线安全要求，公式不能使用外部链接或 HTML 扩展命令');
  if(!root.MathJax?.tex2svgPromise)throw Error('流程图公式所需的本地 MathJax 未加载');
  await root.MathJax.startup.promise;
  const result=await root.MathJax.tex2svgPromise(tex,{display:true}),svg=result.querySelector('svg');

@@ -228,7 +228,7 @@ function pdfAssetStore(doc,host=root){
   if(!source)throw Error('当前 HTML 没有携带 PDF 原件');
   if(!archive){archive=JSON.parse(source.textContent);if(archive?.format!=='html-report-studio-v2'||archive?.profile?.sourceMode!=='recompilable')throw Error('不是可回编 PDF 资源索引');}
   const items=archive.assetIndex,blobs=archive.blobs;
-  if(!items||typeof items!=='object'||!blobs||typeof blobs!=='object'||Array.isArray(items)||Array.isArray(blobs)||Object.keys(items).length>100||Object.keys(blobs).length>100)throw Error('资源归档索引无效');
+  if(!items||typeof items!=='object'||!blobs||typeof blobs!=='object'||Array.isArray(items)||Array.isArray(blobs)||Object.keys(items).length>2000||Object.keys(blobs).length>2000)throw Error('资源归档索引无效');
   const item=items['assets/'+name],id=item?.blobId;
   if(!/^sha256:[a-f0-9]{64}$/.test(id||''))throw Error('PDF 原件索引不存在或哈希无效');
   const blob=blobs[id];

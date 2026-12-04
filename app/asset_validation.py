@@ -13,6 +13,19 @@ from svg_prolog import safe_svg_prolog
 LIMIT_IMAGE = 12 * 1024 * 1024
 ALLOWED_IMAGE = {'.png':'image/png', '.jpg':'image/jpeg', '.jpeg':'image/jpeg', '.gif':'image/gif', '.webp':'image/webp', '.svg':'image/svg+xml'}
 ALLOWED_ASSET = {**ALLOWED_IMAGE,'.emf':'application/octet-stream','.pdf':'application/pdf'}
+_CSS_COMMENT = re.compile(r'/\*[\s\S]*?(?:\*/|$)')
+_CSS_ESCAPE = re.compile(r'\\(?:([0-9a-fA-F]{1,6})[ \t\r\n\f]?|([^\r\n\f]))')
+_CSS_CONTROL = re.compile(r'[\x00-\x1f\x7f]')
+
+
+def _normalize_svg_css(text: str) -> str:
+    def _decode(m: re.Match[str]) -> str:
+        hx = m.group(1)
+        if hx is not None:
+            code = int(hx, 16)
+            return '\ufffd' if (code == 0 or code > 0x10FFFF or 0xD800 <= code <= 0xDFFF) else chr(code)
+        return m.group(2)
+    return _CSS_CONTROL.sub('', _CSS_ESCAPE.sub(_decode, _CSS_COMMENT.sub('', text)))
 
 def normalize_svg(blob: bytes, *, linked_assets: dict[str, bytes] | None=None,
                   warnings: list[str] | None=None) -> bytes:
@@ -88,21 +101,22 @@ def normalize_svg(blob: bytes, *, linked_assets: dict[str, bytes] | None=None,
     for node in root.iter():
         name=node.tag.split('}')[-1].lower() if isinstance(node.tag,str) else '' 
         if name=='style':
-            css=''.join(node.itertext())
-            if re.search(r'@import|expression\s*\(|url\s*\(\s*(?!["\']?\s*#)',css,re.I):
+            css=_normalize_svg_css(''.join(node.itertext()))
+            if re.search(r'@import\b|expression\s*\(|url\s*\(\s*(?!["\']?\s*#)',css,re.I):
                 raise ValueError('SVG 样式包含非本地资源（不自动加载网络文件）')
             for m in re.finditer(r'url\s*\(\s*([^)]+)\)',css,re.I):
                 references.append(m[1].strip().strip('"\'').strip()[1:])
         for key,value in list(node.attrib.items()):
             attr=key.split('}')[-1].lower()
             if attr=='id':ids.add(value)
-            if attr.startswith('on') or attr in {'src','base','action','formaction'}:
+            if attr.startswith('on') or attr in {'src','srcset','poster','ping','background','base','action','formaction'}:
                 del node.attrib[key];modified=True
                 if warnings is not None:warnings.append('SVG 事件或外部资源属性已移除：'+attr)
                 continue
-            if re.search(r'@import|expression\s*\(',value,re.I):
+            norm_css=_normalize_svg_css(value)
+            if re.search(r'@import\b|expression\s*\(',norm_css,re.I):
                 raise ValueError('SVG 包含危险 CSS 内容')
-            for m in re.finditer(r'url\s*\(\s*([^)]+)\)',value,re.I):
+            for m in re.finditer(r'url\s*\(\s*([^)]+)\)',norm_css,re.I):
                 destination=m[1].strip().strip('"\'').strip()
                 if not destination.startswith('#') or not re.fullmatch(r'#[A-Za-z_][\w.-]*',destination):
                     raise ValueError('SVG 包含外部 CSS 资源')
@@ -165,6 +179,9 @@ def guard_svg(blob: bytes) -> None:
     normalize_svg(blob)
 
 def check_image(ext: str, blob: bytes, limit: int = LIMIT_IMAGE) -> None:
+    ext = ext.lower() if isinstance(ext, str) else ''
+    if ext not in ALLOWED_ASSET:
+        raise ValueError('不支持的图片或附件格式：' + ext)
     if len(blob)>limit: raise ValueError(f'图片超过 {limit//(1024*1024)} MB')
     if ext=='.png' and not blob.startswith(b'\x89PNG\r\n\x1a\n'):raise ValueError('PNG 格式不匹配')
     if ext in {'.jpg','.jpeg'} and not blob.startswith(b'\xff\xd8\xff'):raise ValueError('JPEG 格式不匹配')

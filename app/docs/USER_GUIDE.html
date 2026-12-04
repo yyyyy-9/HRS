@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>使用手册 · HTML Report Studio</title><meta name="hrs-markdown-sha256" content="acfa3158a1d7f31ed74797284fbf5df24530c5d21b9790304e5110efd283de1e"><style>/* 主题：原版蓝（blue）——只覆盖颜色 token，由 theme.css 派生 */
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>使用手册 · HTML Report Studio</title><meta name="hrs-markdown-sha256" content="ce2acb882cf4ef22d706c1b39ad308b5b4e67219418e07e5ba0107ee2a2a598d"><style>/* 主题：原版蓝（blue）——只覆盖颜色 token，由 theme.css 派生 */
 /* HRS 单一颜色定义 v1（试行）
  * 所有组件只引用 var(--hrs-*)，不再写死色值。
  * 主题切换 = 覆盖本文件的变量。 */
@@ -649,8 +649,8 @@ li.hrs-task-item>p:first-child>input[type="checkbox"]:first-child{margin-left:-1
 .hrs-block-times{display:flex;flex-direction:column;align-items:flex-end;gap:1px;margin:5px 0 9px;color:var(--hrs-muted);font-size:11px;font-weight:400;line-height:1.45;text-align:right;font-variant-numeric:tabular-nums;user-select:none}
 .hrs-block-times time{font:inherit}
 [data-hrs-show-timestamps="0"] .hrs-block-times{display:none!important}
-.source-code-editor .cm-block-times::after{content:attr(data-created) "\A" attr(data-modified);display:block;margin:5px 0 8px;color:var(--hrs-muted);font-family:var(--font-ui,"Microsoft YaHei UI",sans-serif);font-size:11px;font-weight:400;line-height:1.45;white-space:pre;text-align:right;user-select:none;pointer-events:none}
-</style></head><body class="theme-engineering"><div class="docs-shell"><nav class="docs-nav"><div class="docs-brand">R. HTML Report Studio</div><div class="docs-desc">离线文档 · v2.7.0<br>不需要联网，也不会读取你的报告</div><div class="docs-actions"><a href="USER_GUIDE.html">使用手册</a><a href="CHANGELOG_READABLE.html">更新记录</a><a href="MODULE_OVERVIEW.html">模块说明</a></div><a class="level2" href="#section-2">先看这一页：五分钟完成第一份报告</a>
+.source-code-editor .cm-block-times::after{content:attr(data-created) "\A" attr(data-modified);display:block;padding:5px 0 8px;color:var(--hrs-muted);font-family:var(--font-ui,"Microsoft YaHei UI",sans-serif);font-size:11px;font-weight:400;line-height:1.45;white-space:pre;text-align:right;user-select:none;pointer-events:none}
+</style></head><body class="theme-engineering"><div class="docs-shell"><nav class="docs-nav"><div class="docs-brand">R. HTML Report Studio</div><div class="docs-desc">离线文档 · v2.8.0<br>不需要联网，也不会读取你的报告</div><div class="docs-actions"><a href="USER_GUIDE.html">使用手册</a><a href="CHANGELOG_READABLE.html">更新记录</a><a href="MODULE_OVERVIEW.html">模块说明</a></div><a class="level2" href="#section-2">先看这一页：五分钟完成第一份报告</a>
 <a class="level2" href="#section-3">直接编辑已有 Markdown</a>
 <a class="level2" href="#section-4">从预览复制Markdown与处理行首缩进</a>
 <a class="level2" href="#section-5">Windows桌面运行</a>
@@ -1251,7 +1251,7 @@ exportgraphics(fig, &quot;result.pdf&quot;, ContentType=&quot;vector&quot;);
 <p><strong>想导出 Word？</strong> 使用“导出 Word beta”，调用已有独立Bridge/WPS模板链。自由笔记先进入临时工程预览；公式按需配置Pandoc，错误由检查明确报告，不能用HTML改扩展名代替原生DOCX。</p>
 <h2 id="section-57">帮助文档与技术资料</h2>
 <p>手册正文只维护在 <code>docs/USER_GUIDE.md</code>，由随包 Marked 和原有 Reader 生成离线 HTML；截图已内嵌。网页中的复制、折叠不会改手册或用户报告。</p>
-<p>日常功能变化见<a href="CHANGELOG_READABLE.html">更新记录</a>，程序组成见<a href="MODULE_OVERVIEW.html">模块说明</a>，下游接入见<a href="WORD_COMPILER_HANDOFF.html">Word/WPS 数据接口</a>，格式规则见<a href="../source_format_v1.md">源格式规范</a>。</p>
+<p>日常功能变化见<a href="CHANGELOG_READABLE.html">更新记录</a>，程序组成见<a href="MODULE_OVERVIEW.html">模块说明</a>，下游接入与 <code>hrs</code> 命令行／MCP／内置 <code>hrs-report</code> 技能接口见<a href="WORD_COMPILER_HANDOFF.html">Word/WPS 数据接口</a>，格式规则见<a href="../source_format_v1.md">源格式规范</a>。</p>
 <h2 id="section-58">从Word/WPS粘贴公式</h2>
 <p>在源码区Ctrl+V含文字、图表和公式的片段，公式转换为可编辑LaTeX，正文和表格内数学保留原位置。独立公式建立块身份；外部独立括号式号在能明确对应时去掉，数学表达式中的数字不删除。整段仍可一次撤销/重做。</p>
 <p>混合粘贴与整篇 Word 导入共用 Equation Native 读取器。MTEF3／MTEF5 支持常见字符、分式、上下标、根式、括号和矩阵，MTEF5 还支持常见求和及积分形式。部分旧字体专用字符和特殊模板仍需在来源软件处理。旧公式读取无需启动 OLE 或安装 MathType。OMML 与标准 MathML 粘贴需要配套 Word 组件及 Pandoc。粘贴遇到已识别但无法转换的公式，会提示原因并保留当前稿。只有普通图片数据时按图片处理。</p>
@@ -1557,7 +1557,7 @@ function tableValidate(obj){
 function figureValidate(obj){
  if(!obj||obj.schema!=='report-figure-v1'||typeof obj.id!=='string'||!/^fig-[A-Za-z0-9_-]{1,60}$/.test(obj.id)||typeof obj.caption!=='string'||obj.caption.length>300)throw Error('图形对象 ID 或图题格式无效');
  if(obj.kind==='image'){
-  if(!paths.normalize(obj.src)||paths.normalize(obj.src)!==obj.src||typeof obj.alt!=='string'||obj.alt.length>300)throw Error('图片路径/说明无效');
+  if(!paths.normalize(obj.src)||paths.normalize(obj.src)!==obj.src||(obj.alt!==undefined&&(typeof obj.alt!=='string'||obj.alt.length>300)))throw Error('图片路径/说明无效');
   if(obj.vectorSource!==undefined){
    const match=obj.vectorSource.match(/^assets\/([a-f0-9]{16})\.emf$/i);
    if(!match||!new RegExp(`^assets/${match[1]}\\.(?:png|svg)$`,'i').test(obj.src))throw Error('矢量原图和预览必须同名，预览可以是 SVG 或 PNG');
@@ -1570,6 +1570,7 @@ function figureValidate(obj){
    const source=obj.sourceAsset.match(/^assets\/([a-f0-9]{16})\.(pdf|emf|svg|png|jpe?g|webp)$/i),preview=obj.src.match(/^assets\/([a-f0-9]{16})\.(png|svg|jpe?g|webp)$/i);
    if(!source||!preview||source[1].toLowerCase()!==preview[1].toLowerCase())throw Error('源图与预览必须具有相同资源 ID');
    if(source[2].toLowerCase()==='pdf'&&preview[2].toLowerCase()!=='png')throw Error('PDF 需要 PNG 预览');
+   if(source[2].toLowerCase()==='emf'&&!['png','svg'].includes(preview[2].toLowerCase()))throw Error('EMF 原件只能对应同名 PNG/SVG 预览');
    if(obj.vectorSource&&obj.sourceAsset.toLowerCase()!==obj.vectorSource.toLowerCase())throw Error('新旧矢量原图字段不一致');
   }
   if(obj.rendition!==undefined){
@@ -1748,10 +1749,19 @@ function tableChrome(article,profile='engineering',editTable=null,entries=indexD
 function applyDisplay(article,show=true,showEquations=false,entries=indexDOM(article)){
  article.dataset.hrsShowEquationNumbers=showEquations?'1':'0';
  article.dataset.hrsShowObjectNumbers=show?'1':'0';
+ const xrefsByHref=new Map();
+ for(const link of article.querySelectorAll('a.object-xref')){
+  const href=link.getAttribute('href');
+  if(!href)continue;
+  let list=xrefsByHref.get(href);
+  if(!list){list=[];xrefsByHref.set(href,list);}
+  list.push(link);
+ }
  for(const entry of entries.items){
+  const links=entry.id?xrefsByHref.get('#object-'+entry.id):null;
   if(entry.kind==='equation'){
    entry.node.querySelectorAll('.equation-number').forEach(n=>n.hidden=!showEquations);
-   for(const link of article.querySelectorAll('a.object-xref'))if(link.getAttribute('href')==='#object-'+entry.id)link.textContent=showEquations?entry.label:'该公式';
+   if(links)for(const link of links)link.textContent=showEquations?entry.label:'该公式';
    continue;
   }
   if(!['figure','table'].includes(entry.kind))continue;
@@ -1760,9 +1770,7 @@ function applyDisplay(article,show=true,showEquations=false,entries=indexDOM(art
   const text=caption?.dataset.captionText??'';
   const name=entry.kind==='table'?tableName(entry.node):(text||fallback);
   if(caption)captionDisplay(caption,show?entry.label+(text?'  ':''):'');
-  for(const link of article.querySelectorAll('a.object-xref')){
-   if(link.getAttribute('href')==='#object-'+entry.id)link.textContent=show?entry.label:name;
-  }
+  if(links)for(const link of links)link.textContent=show?entry.label:name;
  }
  article.querySelectorAll('.report-table-wrap').forEach(tableHeading);
  return entries;
@@ -2002,7 +2010,7 @@ function pdfAssetStore(doc,host=root){
   if(!source)throw Error('当前 HTML 没有携带 PDF 原件');
   if(!archive){archive=JSON.parse(source.textContent);if(archive?.format!=='html-report-studio-v2'||archive?.profile?.sourceMode!=='recompilable')throw Error('不是可回编 PDF 资源索引');}
   const items=archive.assetIndex,blobs=archive.blobs;
-  if(!items||typeof items!=='object'||!blobs||typeof blobs!=='object'||Array.isArray(items)||Array.isArray(blobs)||Object.keys(items).length>100||Object.keys(blobs).length>100)throw Error('资源归档索引无效');
+  if(!items||typeof items!=='object'||!blobs||typeof blobs!=='object'||Array.isArray(items)||Array.isArray(blobs)||Object.keys(items).length>2000||Object.keys(blobs).length>2000)throw Error('资源归档索引无效');
   const item=items['assets/'+name],id=item?.blobId;
   if(!/^sha256:[a-f0-9]{64}$/.test(id||''))throw Error('PDF 原件索引不存在或哈希无效');
   const blob=blobs[id];

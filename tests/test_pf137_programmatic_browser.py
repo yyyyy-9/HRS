@@ -20,9 +20,18 @@ with tempfile.TemporaryDirectory(prefix='hrs-programmatic-test-') as directory:
         with sync_playwright() as p:
             browser=p.chromium.launch(executable_path=os.environ['CHROMIUM_PATH'],headless=True)
             page=browser.new_page()
+            startup_errors=[]
+            page.on('pageerror',lambda exc:startup_errors.append(str(exc)))
+            page.on('requestfailed',lambda req:startup_errors.append(f'{req.url}: {req.failure}'))
             page.goto(base+'/web/index.html',wait_until='load')
+            page.wait_for_function("document.getElementById('release-badge').textContent !== 'HRS'")
             assert page.evaluate('typeof window.ReportStudioProgrammatic')=='undefined'
+            startup_errors.clear()
             page.goto(base+'/web/index.html?programmatic=1',wait_until='load')
+            if not page.evaluate('Boolean(window.ReportStudioProgrammatic)'):
+                status=page.locator('#save-indicator').text_content()
+                message=page.locator('#toast').text_content()
+                raise AssertionError(f'Programmatic startup failed: {status}, {message}, browser errors={startup_errors}')
             result=page.evaluate('''async()=>{const api=ReportStudioProgrammatic;await api.ready();await api.open('legacy');
                 const html=await api.exportHTML({quality:'original',sourceMode:'recompilable'});
                 const doc=new DOMParser().parseFromString(html,'text/html');

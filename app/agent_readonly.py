@@ -54,9 +54,35 @@ def project(ir: dict, action: str = 'summary', object_id: str | None = None,
              'start': block['start'], 'end': block['end'],
              'id': block.get('id'), 'numbered': block.get('numbered', False),
              **({'level': block['level']} if 'level' in block else {}),
+             **({'text': block['text']} if 'text' in block else {}),
+             **({'caption': block['data'].get('caption')} if isinstance(block.get('data'), dict) and 'caption' in block['data'] else {}),
              **({'sourceKind': block['sourceKind']} if 'sourceKind' in block else {}),
              **({'delimiter': block['delimiter']} if 'delimiter' in block else {})}
             for i, block in enumerate(ir['blocks'])]
+    elif action == 'sections':
+        from section_operations import sections as list_sections
+        sec_items = list_sections(ir)
+        non_heading_objs = [b for b in ir['blocks'] if b.get('id') and b['type'] != 'heading']
+        base['sections'] = [
+            {
+                'index': idx,
+                'level': sec['level'],
+                'text': sec['text'],
+                'id': sec.get('id'),
+                'numbered': sec.get('numbered', False),
+                'path': sec['path'],
+                'line': sec['line'],
+                'start': sec['start'],
+                'bodyStart': sec['bodyStart'],
+                'end': sec['end'],
+                'bodyUtf16Length': sec['end'] - sec['bodyStart'],
+                'objectIds': [
+                    b['id'] for b in non_heading_objs
+                    if sec['bodyStart'] <= b['start'] and b['end'] <= sec['end']
+                ],
+            }
+            for idx, sec in enumerate(sec_items)
+        ]
     elif action == 'get-block':
         # Indices are not identities. Do not ever disclose a new block to a
         # caller holding an index from another document revision.
@@ -98,10 +124,15 @@ def project(ir: dict, action: str = 'summary', object_id: str | None = None,
 def analyze_file(file: Path, *, assets: Path | None = None) -> dict:
     path = file / 'report.md' if file.is_dir() else file
     raw = path.read_bytes()
+    has_bom = raw.startswith(b'\xef\xbb\xbf')
     # Decode before adding a snapshot, never rewrite/normalize the raw bytes.
     ir = analyze(raw.decode('utf-8'), assets=assets)
-    ir['source_snapshot'].update({'file_sha256': hashlib.sha256(raw).hexdigest(),
-                                  'file_bytes': len(raw), 'encoding': 'utf-8'})
+    ir['source_snapshot'].update({
+        'file_sha256': hashlib.sha256(raw).hexdigest(),
+        'file_bytes': len(raw),
+        'encoding': 'utf-8-sig' if has_bom else 'utf-8',
+        'has_bom': has_bom,
+    })
     return ir
 
 
@@ -109,7 +140,7 @@ def main(argv=None):
     for stream in (sys.stdout,sys.stderr):
         if hasattr(stream,'reconfigure'):stream.reconfigure(encoding='utf8')
     parser = argparse.ArgumentParser(description='Read-only object and reference inspection; stdout JSON only')
-    parser.add_argument('action', choices=('summary','objects','references','diagnostics','get','outline','get-block'))
+    parser.add_argument('action', choices=('summary','objects','references','diagnostics','get','outline','get-block','sections'))
     parser.add_argument('source', type=Path, help='UTF-8 report.md or containing project folder')
     parser.add_argument('--id', dest='object_id', help='Stable ID; required with get')
     parser.add_argument('--index', dest='block_index', type=int, help='Snapshot-scoped index; required with get-block')

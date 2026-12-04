@@ -170,7 +170,7 @@
     "no per-asset MIME/SHA/index in Python analyze() result",
     "no canonical font, page size, orientation, margins or print styles in IR",
     "no stable per-subfigure ID or subfigure-level cross-reference",
-    "app.js / studio.py large orchestrators, not good long-term scripting endpoints",
+    "app.js / studio.py are UI and localhost HTTP coordinators (with domain modules decomposed); CLI / MCP / block_cli / agent_readonly remain the canonical scripting endpoints",
     "HRS analyze() has no template library or merge namespace algorithm; existing Bridge run-job/v2 batches and WPS native multi-source jobs are separate entrypoints",
     "GFM cells still contain Markdown inline text; Word requires safe nested inline AST and cell formatting mapping"
   ],
@@ -183,11 +183,12 @@
       "references",
       "diagnostics",
       "outline",
-      "get-block"
+      "get-block",
+      "sections"
     ],
     "mutation": "Read-only by design; controlled writes use the separate explicit block_cli plan/apply interface.",
     "snapshot": "file_sha256 / text_utf8_sha256",
-    "compile_gate": "sourceContractValid is structural only; safeToCompile=false and preflight.complete=false. Use hrs check for complete text/assets preflight; downstream compilation remains separate.",
+    "compile_gate": "sourceContractValid is structural only; safeToCompile=false and preflight.complete=false. Use hrs check --fast for source and asset feedback. Use the full hrs check for Word preflight readiness.",
     "anonymous_block_precondition": "get-block requires --expect-sha256 matching snapshot.text_utf8_sha256; anonymous indices are snapshot-local, not stable IDs",
     "duplicate_id": "get rejects AMBIGUOUS_ID instead of selecting a candidate"
   },
@@ -225,6 +226,12 @@
     "save": "shared editor lock, history backup and atomic report.md replacement",
     "bridge": "delegates to HRS; no independent block model",
     "batch_asset_writes": false,
+    "input_modes": [
+      "--text-file",
+      "--stdin",
+      "--ops-file (atomic non-overlapping batch 1..200 ops)",
+      "--ops-stdin (atomic non-overlapping batch 1..200 ops)"
+    ],
     "section_selector": {
       "argument": "--section (repeatable exact parent/child path)",
       "operations": [
@@ -342,23 +349,30 @@
   "installed_cli": {
     "module": "cli.py",
     "commands": [
+      "init",
+      "asset",
+      "schema",
+      "skill",
       "read",
       "check",
       "plan",
       "apply",
       "html",
+      "word",
+      "mcp",
       "capabilities"
     ],
     "capabilities_schema": "hrs-cli-capabilities-v1",
-    "delegates": "Original A0/block_cli/html_cli and page ReportPreflight; no model client",
-    "optional": "check/html require Playwright and a local browser; GUI does not"
+    "delegates": "Original A0/block_cli/html_cli, fast_preflight, agent_project (init/asset/schema/skill/word), and hrs_mcp STDIO server; no model client",
+    "optional": "check (full browser mode) and html require Playwright and a local browser; check --fast, init, asset, schema, skill, read, plan, apply, and mcp run on stdlib Python; word to-docx/from-docx/analyze-word delegate to matching hrs_bridge"
   },
   "complete_preflight": {
     "schema": "hrs-output-preflight-v1",
     "page": "ReportStudioProgrammatic.check",
-    "cli": "hrs check PROJECT --render-profile engineering",
+    "cli": "hrs check PROJECT [--render-profile engineering]",
     "partial_api": "/api/validate: source_contract_valid, complete=false, valid=false",
-    "scope": "page text checks; CLI adds asset/snapshot checks; neither proves downstream Word/Office result"
+    "fast_cli": "hrs check PROJECT --fast reports fast_check_passed. It always returns preflight.complete=false, safeToCompile=false and word_compile_ready=false.",
+    "scope": "The full check evaluates rendered text and output policy. The CLI also checks the source snapshot and assets. Word compilation is a separate operation."
   },
   "diagnostic_policy": {
     "output_blockers": "Policy diagnostic codes, not current active findings.",

@@ -17,7 +17,7 @@ python -m pip install --upgrade hrstudio
 hrs
 ```
 
-也可下载 Release 的 wheel 本地安装，或在源码目录执行 `python -m pip install .`。分发名为 `hrstudio`，启动命令为 `hrs`，Python 模块为 `html_report_studio`。[PyPI](https://pypi.org/project/hrstudio/) · [安装与构建](packaging/README.md)
+要安装当前 GitHub 发行版，可下载 Release 对应的 wheel，或在源码目录执行 `python -m pip install .`。分发名为 `hrstudio`，启动命令为 `hrs`，Python 模块为 `html_report_studio`。[PyPI 版本列表](https://pypi.org/project/hrstudio/) · [安装与构建](packaging/README.md)
 
 标准包使用本机 Python 和浏览器，Word 组件可单独配置。应用资源与用户数据分开，服务只监听 `127.0.0.1`。
 
@@ -28,7 +28,7 @@ hrs
 - 导出HTML内置六套主题，离线阅读时可切换配色，打印使用白色纸面。
 - 无附件Markdown可直接打开，Ctrl+S保存回原文件，HTML/PDF写同目录；需要附件时明确另存为HRS工程。
 - 明确检查后导出Word；复用对应Bridge/WPS组件和准备好的封面模板，保留原生公式/脚注/题注及引用。原生公式需按提示选择Pandoc。
-- 只读接口、完整预检和快照绑定的plan/apply。程序没有模型API客户端，不执行文稿中的任意代码。
+- CLI 和本地 MCP 提供章节与对象读取、快速检查和批量编辑计划。写入需在核对源快照和候选差异后显式提交。
 
 详细操作见[使用手册](app/docs/USER_GUIDE.md)、[当前能力与限制](app/docs/CURRENT_STATUS.md)、[源格式](app/source_format_v1.md)和[下游接口](app/docs/WORD_COMPILER_HANDOFF.md)。
 

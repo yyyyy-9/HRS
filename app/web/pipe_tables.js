@@ -9,9 +9,10 @@ const DELIMITER=/^:?-{3,}:?$/;
 const MAX_ROWS=100,MAX_COLS=30;
 const content=root.ReportTableContent||(typeof require==='function'?require('./table_content.js'):null);
 function mathRanges(text){return new Map(content.tokenize(text,{table:true}).filter(p=>p.kind==='math').map(p=>[p.from,p.to]));}
-function split(line){
- let text=String(line).replace(/\r$/,'').trim();
- if(text.startsWith('|'))text=text.slice(1);
+function split(line,spans=null){
+ const raw=String(line);
+ let text=raw.trim(),offset=spans?raw.length-raw.trimStart().length:0,start=0;
+ if(text.startsWith('|')){text=text.slice(1);offset++;}
  if(text.endsWith('|')){
   let n=0;for(let i=text.length-2;i>=0&&text[i]==='\\';i--)n++;
   if(n%2===0)text=text.slice(0,-1);
@@ -40,9 +41,10 @@ function split(line){
    if(!ticks)ticks=n;else if(ticks===n)ticks=0;
    part+=text.slice(i,i+n);i+=n-1;continue;
   }
-  if(c==='|'&&!ticks){cells.push(part.trim());part='';continue;}
+  if(c==='|'&&!ticks){if(spans)spans.push([offset+start,offset+i]);start=i+1;cells.push(part.trim());part='';continue;}
   part+=c;
  }
+ if(spans)spans.push([offset+start,offset+text.length]);
  cells.push(part.trim());return cells;
 }
 function parseCaption(raw){
@@ -139,6 +141,57 @@ function formatCell(value){
  }
  return out;
 }
+function verifiedRow(expected,changed,render){
+ const matches=raw=>{const cells=split(raw);return cells.length===expected.length&&cells.every((v,i)=>v===expected[i]);};
+ let raw=render(expected);if(matches(raw))return raw;
+ // A standalone dollar amount can be escaped without changing its displayed value.
+ let retry=false;
+ for(const col of changed)if(/^\$[0-9]+(?:,[0-9]{3})*(?:\.[0-9]+)?$/.test(expected[col])){expected[col]='\\'+expected[col];retry=true;}
+ if(retry){raw=render(expected);if(matches(raw))return raw;}
+ throw Error('单元格 Markdown 无法保持原列边界；请转义字面美元符号、闭合反引号，或使用增强表格');
+}
+function replaceCaption(raw,title,id){
+ const ending=raw.match(/(?:\r?\n)+$/)?.[0]||'',body=raw.slice(0,raw.length-ending.length);
+ const start=body.lastIndexOf('\n')+1,had=!!parseCaption(body.slice(start)),newline=raw.includes('\r\n')?'\r\n':'\n';
+ const text=title.trim(),caption=[text,id?'{#'+id+'}':''].filter(Boolean).join(' ');
+ if(!caption)return (had?body.slice(0,start).replace(/(?:\r?\n)+$/,''):body)+ending;
+ const line=': '+caption,check=parseCaption(line);
+ if(check.caption!==text||check.id!==id)throw Error('表题末尾不能引入新的表格标识');
+ return (had?body.slice(0,start):body+newline)+line+ending;
+}
+function patchCells(raw,parsed,model,id){
+ const old=parsed.model.rows,rows=model.rows;
+ if(rows.length!==old.length||rows[0].length!==old[0].length||
+    JSON.stringify(model.align)!==JSON.stringify(parsed.model.align))return null;
+ const lines=raw.match(/[^\n]*\n|[^\n]+$/g)||[];
+ const modified=[];
+ for(let r=0;r<rows.length;r++){
+  const changed=[];
+  for(let c=0;c<rows[r].length;c++)if(rows[r][c].text!==old[r][c].text)changed.push(c);
+  if(changed.length)modified.push({r,changed});
+ }
+ // Moving rows with hidden overflow cells needs an explicit whole-grid decision.
+ if(parsed.overflow.length&&modified.length>1)return null;
+ for(const {r,changed} of modified){
+  const at=r?r+1:0,line=lines[at],spans=[],expected=split(line,spans);
+  for(const c of changed){while(expected.length<=c)expected.push('');expected[c]=rows[r][c].text;}
+  lines[at]=verifiedRow(expected,changed,values=>{
+   const parts=[];let cursor=0;
+   for(const c of changed){
+    if(c>=spans.length)continue;
+    const [a,b]=spans[c],cell=line.slice(a,b);
+    const left=cell.trim()?cell.length-cell.trimStart().length:Math.floor(cell.length/2);
+    const right=cell.trim()?cell.trimEnd().length:left;
+    parts.push(line.slice(cursor,a+left),formatCell(values[c]));cursor=a+right;
+   }
+   const end=spans[spans.length-1][1];parts.push(line.slice(cursor,end));
+   for(const value of values.slice(spans.length))parts.push(' | '+formatCell(value));
+   return parts.join('')+line.slice(end);
+  });
+ }
+ const updated=lines.join('');
+ return model.caption===parsed.caption&&id===parsed.id?updated:replaceCaption(updated,model.caption,id);
+}
 function requiresPromotion(model){
  if(model.columnWidths!==undefined||model.verticalAlign!==undefined)return true;
  if(model.rows.some(row=>row.some(cell=>!cell||cell.rowspan!==1||cell.colspan!==1||/[\r\n]/.test(cell.text))))return true;
@@ -150,7 +203,7 @@ function stringify(model,{newline='\n',id=null,withCaption=false}={}){
  if(!columns||columns>MAX_COLS||rows.length>MAX_ROWS||rows.some(row=>row.length!==columns))throw Error('不规则的 Markdown 表格');
  const align=Array.isArray(model.align)?model.align:[];
  const sep=Array.from({length:columns},(_,i)=>({left:':---',right:'---:',center:':---:',null:'---'})[align[i]||'null']||'---');
- const line=row=>'| '+row.map(cell=>formatCell(cell.text)).join(' | ')+' |';
+ const line=row=>verifiedRow(row.map(cell=>cell.text),row.keys(),values=>'| '+values.map(formatCell).join(' | ')+' |');
  const lines=[line(rows[0]),'| '+sep.join(' | ')+' |',...rows.slice(1).map(line)];
  if(withCaption||model.caption.trim()||id){
   const text=model.caption.trim();
@@ -165,7 +218,7 @@ function promoted(model,id){
  if(model.verticalAlign!==undefined)obj.verticalAlign=model.verticalAlign;
  return obj;
 }
-const api={split,parseCaption,parseRaw,at,installMarked,stringify,promoted,requiresPromotion};
+const api={split,parseCaption,parseRaw,at,installMarked,stringify,promoted,requiresPromotion,replaceCaption,patchCells};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;root.ReportPipeTables=api;
 if(root.marked)installMarked(root.marked);
 })(typeof window!=='undefined'?window:globalThis);

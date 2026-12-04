@@ -87,14 +87,16 @@ Python 和浏览器各有适应运行环境的解析实现，以现行规范及�
 
 | 模块 | 当前职责 | 输入与输出 |
 | --- | --- | --- |
-| `report_contract.py` | 结构解析、对象校验、依赖和引用检查 | Markdown、可选资源目录 → `engineering-report-ir-v1` |
+| `report_contract.py`、`object_contracts.py` | 结构解析（含 ATX 与下划线式 Setext `{#sec-…}` 章节边界）、表格／图形／组图契约校验、依赖和引用检查 | Markdown、可选资源目录 → `engineering-report-ir-v1` |
 | `pipe_table_contract.py`、`equation_contract.py` | 原生管道表、块公式契约 | 原文 → 结构与源范围，保留原始定界符 |
 | `html_assets.py` | HTML IMG 附件发现，复用原路径和附件校验，不渲染或编号 | HTML 属性 → 原附件依赖 |
 | `reference_context.py` | 屏蔽代码、URL、数学等非引用上下文 | 原文 → 等长扫描上下文 |
 | `web/source_blocks.js`、`web/source_map.js` | 专用块/GFM 扫描、UTF-16 定位、快照范围检查 | Markdown 与 Marked token → 源范围 |
 | `web/object_catalog.js` | 浏览器对象合法性、编号和 DOM 对象索引 | 结构对象/渲染节点 → 统一对象目录 |
-| `agent_readonly.py` | 本地 A0 七种只读查询 | 指定文稿 → stdout JSON，不写工程 |
-| `block_cli.py`、`project_commit.py` | 快照约束的 plan/apply，以及编辑器共用的锁、备份、原子提交 | plan只写新候选；显式apply才更新report.md，资源不批量写入 |
+| `agent_readonly.py` | 本地 A0 八种只读查询（含 `sections` 章节路径与节内对象投影） | 指定文稿 → stdout JSON，不写工程 |
+| `block_cli.py`、`project_commit.py` | 快照约束的单处/多处批次 plan/apply，以及编辑器共用的锁、备份、原子提交 | plan只写新候选；显式apply才更新report.md，资源不隐式混写 |
+| `fast_preflight.py` | 纯 Python 源码与附件快检（`hrs check --fast`）与 `fix_hint` 提示 | 工程或 Markdown → `hrs-output-preflight-v1` |
+| `agent_project.py`、`hrs_mcp.py` | 新工程初始化、受控附件入库、对象模板、随包 `hrs-report` 技能导出、Word 桥接 CLI 与零依赖 STDIO MCP 服务 | CLI 参数或 JSON-RPC 2.0 STDIO → 结构化回执，`hrs_plan` 与 `hrs_apply` 严格分离 |
 | `object_clipboard.py`、`web/object_clipboard.js` | 对象片段身份映射、资源打包及草稿暂存适配 | 消费原IR/源范围；不创建另一份正文模型 |
 
 稳定 ID 标识对象，源码范围绑定同一份快照，显示编号按有效对象顺序派生。普通段落和匿名表格不强制分配 ID；目前没有完整的逐段行内 AST。Agent 的调用、冲突拒绝和范围条件统一见[规范第6节](../source_format_v1.md)。
@@ -104,9 +106,10 @@ Python 和浏览器各有适应运行环境的解析实现，以现行规范及�
 | 模块 | 当前职责 |
 | --- | --- |
 | `web/safe_html.js` | 预览、表格行内、阅读包共用的惰性 HTML 标签/属性/样式白名单，不改源文 |
-| `web/app.js`、`web/vendor/source-editor.js` | 主界面调度与CodeMirror编辑；正文/表格/题注共用数学保护，表格/题注完整解析内联后恢复数学，保留跨公式强调，不拆成多次Markdown解析 |
+| `web/app.js`、`web/editor_chrome.js`、`web/project_lifecycle.js`、`web/reference_commands.js`、`web/vendor/source-editor.js` | 主界面调度、弹窗／撤销历史与菜单栏、文档载入／保存／恢复／导入／临时工程页生命周期、对象派生编号与引用／插入命令及 CodeMirror 编辑 |
+| `web/math_typeset.js`、`web/table_cards.js`、`web/figure_dialogs.js`、`web/preview_editor.js`、`web/preview_navigation.js`、`web/document_check_ui.js` | 有界 MathJax 缓存与时间片排版、表格卡片与无损互转、单图／组图／流程图弹窗与粘贴上传、分屏行内可视编辑与题注编辑、视口锚点与跨栏定位跟随、实时文档检查与快捷修复 |
 | `web/pipe_tables.js`、`web/report_tables.js`、`web/table_editor.js` | GFM/增强表模型、粘贴与逻辑网格操作、临时表格编辑窗口 |
-| `web/report_layout.js` | 组图围栏解析、验证与序列化 |
+| `web/report_layout.js` | 组图围栏解析、验证与序列化，以及 ATX／Setext 章节 `{#sec-…}` 锚点解析 |
 | `web/list_styles.js`、`web/report_equations.js`、`web/table_content.js` | 列表显示样式、块公式、表格单元格文本/数学分段 |
 | `web/mermaid_renderer.js`、`web/vendor/pele/` | 本地完整Pele渲染Mermaid源文，缓存布局、统一主题及MathJax公式；预览、编辑窗口、阅读包共用，HTML使用可随阅读主题显示的独立SVG，PDF/Word固定最终配色 |
 | `web/diagram.js`、`web/diagram_layout.js` | 既有基本流程图模型与源码保真的位置注释；对完整引擎生成的SVG应用位置并连接拖动事件，连线/箭头随节点更新，预览和输出共用；不是第二个渲染器，Flow子集不决定完整渲染范围 |
@@ -117,7 +120,7 @@ Python 和浏览器各有适应运行环境的解析实现，以现行规范及�
 
 ## 本地服务、保存与文档生命周期
 
-`studio.py` 的 `StudioServer` / `Handler` 提供本机 HTTP 服务，协调工程、校验、上传、草稿、正式保存和导出相关请求。正式保存复用已有 revision 冲突检查和原子写入；自动草稿独立于正式 `report.md`。`project_workspace.py` 负责工程路径、注册与显式复制/迁移。
+`studio.py` 的 `StudioServer` / `Handler` 提供本机 HTTP 路由与正式保存锁协调，具体领域实现拆分至 `export_audit.py`（离线 HTML 安全审计、无头 PDF 打印与新建模板）、`studio_notices.py`（Word 导入与导出告警加载）、`studio_uploads.py`（图形上传解码、剪贴板原生图像与草稿／工程附件暂存）、`studio_projects.py`（工程选择／迁移、直接 Markdown、本地／Word 导入、只读阅读包与素材回收区）及 `studio_exports.py`（只读快照核验、HTML／分册／PDF／Word 导出与临时工程页事务）。正式保存复用已有 revision 冲突检查和原子写入；自动草稿独立于正式 `report.md`。`project_workspace.py` 负责工程路径、注册与显式复制/迁移。
 
 `markdown_file.py`只适配显式选择的无附件文件位置；原文件是唯一正文，应用数据区只持有位置索引、meta、锁和保存备份。`StudioServer.source_path`区分文件来源与工程report.md，原上下文/编辑/导出链共用；HTML/PDF通过output_path选择同目录。转工程复用原目录凭据和创建过程。附件判断仍消费report_contract/object_clipboard；没有第二套Markdown解析或编号。
 
@@ -139,7 +142,7 @@ Python 和浏览器各有适应运行环境的解析实现，以现行规范及�
 
 ## HTML 导出、阅读与回编
 
-`web/app.js` 组织现有渲染和导出流程；`web/export_rendition.js` 处理输出画质，`web/export_archive.js` 构造/读取可回编归档及 SHA-256 校验。导出的单文件 HTML 可以是纯阅读版或可回编版；只有有效可回编归档才能恢复完整源文和必要原件。
+`web/html_exporter.js` 与 `web/app.js` 组织现有渲染、单文件／专题分册 HTML 导出、打印／PDF 快照及导出窗内的可选素材整理流程；`web/export_rendition.js` 处理输出画质，`web/export_archive.js` 构造/读取可回编归档及 SHA-256 校验。导出的单文件 HTML 可以是纯阅读版或可回编版；只有有效可回编归档才能恢复完整源文和必要原件。
 
 `web/report_reader_core.js` 与对象目录、生成的product_settings及color_theme经 `tools/build_reader_bundle.js` 生成 `web/report_reader.js`，提供目录、搜索、对象导航、复制/折叠、图片放大和离线配色。color_theme按同一目录封装带选择器的主题CSS，阅读器只切换显示属性；选择按文稿快照存于本地浏览器，不改归档源稿。SVG使用原主题映射和几何，不需要在HTML中附带图形排版引擎。报告目录覆盖H1—H6，锚点在原导出链生成；预览与导出深层标题字号由各自既有CSS按正文基准控制。它增强已渲染 DOM，不修改 Markdown，也不生成 Word 语义。`reading_pack.py` / `web/reading_pack.js` 是独立的只读 ZIP/目录阅读功能，不自动合并当前工程。
 

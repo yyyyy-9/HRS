@@ -17,6 +17,9 @@ MAX_MARKDOWN_BYTES=10*1024*1024
 def needs_project(text):
     if not isinstance(text,str) or len(text.encode('utf8'))>MAX_MARKDOWN_BYTES:
         raise ValueError('Markdown 必须为不超过 10 MiB 的 UTF-8 文本')
+    # Attachment carriers are Markdown images, HTML tags, or fenced objects.
+    if not any(marker in text for marker in ('![','<','```','~~~')):
+        return False
     ir=analyze(text)
     return bool(ir['assets'] or local_urls(ir))
 

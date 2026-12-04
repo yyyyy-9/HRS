@@ -13,10 +13,21 @@ function changedRange(before,after){
  if(end<after.length&&/[\uDC00-\uDFFF]/.test(after[end])){end++;oldEnd++;}
  return {start,end,oldEnd};
 }
+function inMathRange(ranges,pos){
+ if(!ranges?.length)return false;
+ let lo=0,hi=ranges.length;
+ while(lo<hi){const mid=(lo+hi)>>>1;if(ranges[mid].to<=pos)lo=mid+1;else hi=mid;}
+ return lo<ranges.length&&pos>=ranges[lo].from&&pos<ranges[lo].to;
+}
+function referencePattern(){
+ return /(?<![A-Za-z0-9_\\-])@(fig|tbl|sec|eq):([A-Za-z][A-Za-z0-9_-]{0,63})(?![A-Za-z0-9_-])/g;
+}
 function referenceRanges(tokens,source,base,normalized){
- const result=[];let cursor=0;
+ const result=[];if(!source||source.indexOf('@')<0)return result;
+ let cursor=0;
  for(const token of tokens||[]){
   const raw=token.raw||'',at=source.indexOf(raw,cursor);if(!raw||at<0)continue;cursor=at+raw.length;
+  if(raw.indexOf('@')<0)continue;
   if(token.type==='reportImageGroup'||token.type==='reportEquation'||token.type==='code'||token.type==='codespan'||token.type==='html'||token.type==='image')continue;
   if(token.type==='link'&&!raw.startsWith('['))continue; // auto-linked URLs are destinations
   if(token.type==='table'){
@@ -26,9 +37,9 @@ function referenceRanges(tokens,source,base,normalized){
   if(token.tokens){result.push(...referenceRanges(token.tokens,raw,base+at,normalized));continue;}
   if(token.items){result.push(...referenceRanges(token.items,raw,base+at,normalized));continue;}
   if(token.type!=='text'&&token.type!=='escape')continue;
-  for(const match of raw.matchAll(/(?<![A-Za-z0-9_\\-])@(fig|tbl|sec|eq):([A-Za-z][A-Za-z0-9_-]{0,63})\b/g)){
+  for(const match of raw.matchAll(referencePattern())){
    if(normalized.text[base+at+match.index-1]==='\\')continue;
-   if(normalized.mathRanges?.some(part=>base+at+match.index>=part.from&&base+at+match.index<part.to))continue;
+   if(inMathRange(normalized.mathRanges,base+at+match.index))continue;
    result.push({raw:match[0],kind:match[1],target:match[2],start:normalized.sourceOffset(base+at+match.index),end:normalized.sourceOffset(base+at+match.index+match[0].length)});
   }
  }
@@ -39,8 +50,10 @@ function create(source,tokens,sourceBlocks=root.SourceBlocks.scan(source,tokens)
   .filter(f=>['report-table','report-figure','report-image-group'].includes(f.language)),blocks=[];
  // One document-wide lexical mask: Marked may split \( and \) into
  // separate escape/text tokens, so masking per token is NOT reliable.
- normalized.mathRanges=(root.ReportTableContent?.tokenize(normalized.text)||[])
-  .filter(part=>part.kind==='math').map(part=>({from:part.from,to:part.to}));
+ const hasMathChar=normalized.text.indexOf('$')>=0||normalized.text.indexOf('\\(')>=0||normalized.text.indexOf('\\[')>=0;
+ normalized.mathRanges=hasMathChar?(root.ReportTableContent?.tokenize(normalized.text)||[])
+  .filter(part=>part.kind==='math').map(part=>({from:part.from,to:part.to})):[];
+ const hasAt=normalized.text.indexOf('@')>=0;
  const linkDefinitions=[];
  function skippedDefinitions(from,to){
   if(from>=to||!normalized.text.slice(from,to).trim())return;
@@ -64,7 +77,7 @@ function create(source,tokens,sourceBlocks=root.SourceBlocks.scan(source,tokens)
   const section=token.type==='heading'?root.ReportLayout?.heading(source.slice(start,end),token.depth):null;
   blocks.push({index:blocks.length,start,end,type:token.type,token,raw:source.slice(start,end),
    section,objectId:token.equation?.id||section?.id||(typeof fence?.object?.id==='string'?fence.object.id:null),
-   references:referenceRanges([token],normalized.text.slice(from,offset),from,normalized)});
+   references:hasAt&&raw.indexOf('@')>=0?referenceRanges([token],raw,from,normalized):[]});
  }
  skippedDefinitions(offset,normalized.text.length);
  const lineStarts=[0];for(let i=0;i<source.length;i++)if(source[i]==='\n')lineStarts.push(i+1);
@@ -101,12 +114,12 @@ function create(source,tokens,sourceBlocks=root.SourceBlocks.scan(source,tokens)
   }
   return objectIndex.get(id)||null;
  }
- return {source,blocks,linkDefinitions,at,lineAt,lineRange,problemRange,setObjectId,object};
+ return {source,sourceBlocks,blocks,linkDefinitions,at,lineAt,lineRange,problemRange,setObjectId,object};
 }
 /* GFM task markers are nominated by Marked list_item tokens. Map the lexer's
  * de-indented item/quote text back through the existing UTF-16 source map;
  * neither code examples nor arbitrary HTML inputs become editable tasks. */
-function taskRanges(source,record,marked,{frames=false,literals=false}={}){
+function taskRanges(source,record,marked,{frames=false,literals=false,literalType=null}={}){
  if(!['list','blockquote','hrsStyledList'].includes(record.type))return [];
  const normalized=root.SourceBlocks.normalized(record.raw,{tabs:true}),result=[];
  const positions=Array.from({length:normalized.text.length+1},(_,i)=>record.start+normalized.sourceOffset(i));
@@ -150,7 +163,7 @@ function taskRanges(source,record,marked,{frames=false,literals=false}={}){
    const raw=token.raw||'',found=raw&&locate(raw,parent,map,cursor);if(!found)continue;
    cursor=found.cursor;const local=found.map;
    if(literals&&['code','html','table','reportEquation','reportImageGroup'].includes(token.type)){
-    if(Number.isInteger(local[0])&&Number.isInteger(local[raw.length]))result.push({start:local[0],end:local[raw.length]});
+    if((!literalType||token.type===literalType)&&Number.isInteger(local[0])&&Number.isInteger(local[raw.length]))result.push({start:local[0],end:local[raw.length]});
     continue;
    }
    if(token.type==='list')visit(token.items,raw,local);
@@ -204,10 +217,17 @@ function textFrame(raw,headingLevel=null){
  const trailing=raw.match(/(?:\r?\n)+$/)?.[0]||'',line=raw.slice(0,raw.length-trailing.length);
  let prefix='',body=line,suffix='';
  if(headingLevel){
-  const heading=line.match(/^ {0,3}(#{1,6})[ \t]+/);if(!heading||heading[1].length!==headingLevel)return null;
-  prefix=heading[0];body=line.slice(prefix.length);
-  const closing=body.match(/[ \t]+#+[ \t]*$/);if(closing){suffix=closing[0];body=body.slice(0,-suffix.length);}
-  const anchor=body.match(/[ \t]+\{#sec-[A-Za-z0-9_-]{1,60}\}[ \t]*$/);if(anchor){suffix=anchor[0]+suffix;body=body.slice(0,-anchor[0].length);}
+  const heading=line.match(/^ {0,3}(#{1,6})(?:[ \t]+|$)/);
+  if(heading){
+   if(heading[1].length!==headingLevel)return null;
+   prefix=heading[0];body=line.slice(prefix.length);
+   const closing=body.match(/[ \t]+#+[ \t]*$/);if(closing){suffix=closing[0];body=body.slice(0,-suffix.length);}
+  }else{
+   const setext=(headingLevel===1||headingLevel===2)?line.match(/^( {0,3})([^\r\n]*?)(\r?\n {0,3}(?:=+|-+) *)$/):null;
+   if(!setext||(setext[3].trimStart()[0]==='='?1:2)!==headingLevel)return null;
+   prefix=setext[1];body=setext[2];suffix=setext[3];
+  }
+  const anchor=body.match(/(?:^|[ \t]+)\{#sec-[A-Za-z0-9_-]{1,60}\}[ \t]*$/);if(anchor){suffix=anchor[0]+suffix;body=body.slice(0,-anchor[0].length);}
  }
  const leading=body.match(/^[ \t]*/)[0],ending=body.match(/[ \t]*$/)[0];
  prefix+=leading;body=body.slice(leading.length);if(ending.length<=body.length){body=body.slice(0,body.length-ending.length);suffix=ending+suffix;}
@@ -231,5 +251,5 @@ function rebaseUnchanged(source,snapshot,range,raw){
  else throw Error('当前预览块的源文已变化，请等待刷新后编辑');
  return assertRange(source,next,raw,source);
 }
-const api={create,assertRange,changedRange,rebaseUnchanged,taskRanges,listFrames:(source,record,marked)=>taskRanges(source,record,marked,{frames:true}),literalRanges:(source,record,marked)=>taskRanges(source,record,marked,{literals:true}),textFrame,replaceNormalizedText,inlineOffsets,deindentCode};if(typeof module!=='undefined'&&module.exports)module.exports=api;root.SourceMap=api;
+const api={create,referencePattern,assertRange,changedRange,rebaseUnchanged,taskRanges,listFrames:(source,record,marked)=>taskRanges(source,record,marked,{frames:true}),literalRanges:(source,record,marked,literalType)=>taskRanges(source,record,marked,{literals:true,literalType}),textFrame,replaceNormalizedText,inlineOffsets,deindentCode};if(typeof module!=='undefined'&&module.exports)module.exports=api;root.SourceMap=api;
 })(typeof window!=='undefined'?window:globalThis);

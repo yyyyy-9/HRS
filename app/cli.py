@@ -23,11 +23,17 @@ def user_data_root():
 
 
 COMMANDS = {
+    'init': {'module':'agent_project','entry':'init_main','read_only':False,'requires':[],'scope':'new-empty-directory-only'},
+    'asset': {'module':'agent_project','entry':'asset_main','read_only':False,'requires':[],'scope':'project-assets-only'},
+    'schema': {'module':'agent_project','entry':'schema_main','read_only':True,'requires':[],'scope':'static-templates'},
+    'skill': {'module':'agent_project','entry':'skill_main','read_only':True,'requires':[],'scope':'bundled-skill-or-new-export'},
     'read': {'module':'agent_readonly','read_only':True,'requires':[],'scope':'source-contract'},
     'plan': {'module':'block_cli','read_only':True,'requires':[],'scope':'candidate-only'},
     'apply': {'module':'block_cli','read_only':False,'requires':[],'scope':'explicit-reviewed-plan-sha256'},
     'html': {'module':'html_cli','read_only':True,'requires':['playwright','local-browser'],'scope':'new-output-only'},
-    'check': {'module':'html_cli','read_only':True,'requires':['playwright','local-browser'],'scope':'engineering-text-and-assets'},
+    'check': {'module':'html_cli','entry':'check_main','read_only':True,'requires':[],'optional_requires':['playwright','local-browser'],'scope':'engineering-text-and-assets'},
+    'word': {'module':'agent_project','entry':'word_main','read_only':True,'requires':['hrs-bridge-for-docx'],'scope':'new-output-only'},
+    'mcp': {'module':'hrs_mcp','read_only':False,'requires':[],'scope':'stdio-mcp-plan-apply-separated'},
 }
 
 
@@ -58,18 +64,18 @@ def main(argv=None):
         command = argv.pop(0)
         try:
             from importlib import import_module
-            module = import_module(COMMANDS[command]['module'])
-            if command == 'check':
-                return module.check_main(argv)
+            spec = COMMANDS[command]
+            module = import_module(spec['module'])
+            entry = spec.get('entry', 'main')
             if command in ('plan', 'apply'):
                 argv.insert(0, command)
-            return module.main(argv)
+            return getattr(module, entry)(argv)
         except (OSError, ValueError, ImportError) as error:
             code = 'COMMAND_UNAVAILABLE' if isinstance(error, ImportError) else getattr(error, 'code', 'COMMAND_FAILED')
             print(json.dumps({'ok': False, 'operation': command, 'code': code, 'error': str(error)}, ensure_ascii=False))
             return 1
     parser = argparse.ArgumentParser(description='HRS local editor and snapshot-bound commands (127.0.0.1 only)',
-        epilog='Data commands: hrs read ACTION SOURCE | hrs check SOURCE | hrs plan ... | hrs apply ... | hrs html export/recover ... | hrs capabilities. Use COMMAND --help for options.')
+        epilog='Data & Agent commands: hrs init | hrs asset | hrs schema | hrs skill | hrs read | hrs check [--fast] | hrs plan | hrs apply | hrs html | hrs word | hrs mcp | hrs capabilities.')
     parser.add_argument('--version', action='version', version=identity['release'])
     parser.add_argument('action', nargs='?', default='start', choices=['start', 'stop', 'status', 'info', 'license'])
     parser.add_argument('--data-dir', type=Path, default=None, help='User state root; never the installed application directory')
