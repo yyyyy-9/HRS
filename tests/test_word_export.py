@@ -274,43 +274,64 @@ class MathLayoutTests(unittest.TestCase):
 
     def test_bookmark_regions_preserves_empty_left_cell_after_wps_relocation(self):
         """WPS SaveAs moves HB_* inside cell 0's empty <w:p>; slicing must keep all 3 cells."""
-        from io import BytesIO
-        support = os.environ.get('HRS_WORD_SUPPORT')
-        if support:
-            libs = Path(support) / 'libs'
-            if libs.is_dir() and str(libs) not in sys.path:
-                sys.path.insert(0, str(libs))
+        import ast
+        from copy import deepcopy
+        from types import SimpleNamespace
+        from lxml import etree as E
+
+        W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
+        N = {'w': W}
+        qn = lambda tag: f'{{{W}}}{tag[2:]}'
+        el = lambda tag, **attrs: E.Element(qn(tag), {qn('w:' + k): str(v) for k, v in attrs.items()})
+
         try:
-            from docx import Document
-        except ImportError:
-            self.skipTest('python-docx not installed in host Python')
-        from hrs_bridge.ooxml import bookmark_regions, element, N
-        doc = Document()
-        body = doc._element.body
-        for child in list(body)[:-1]:
-            body.remove(child)
-        sect = body[-1]
-        sect.addprevious(element('w:bookmarkStart', id=1, name='HBD_test'))
-        tbl = doc.add_table(rows=1, cols=3)
-        c0_p = tbl.rows[0].cells[0].paragraphs[0]._p
-        c0_p.append(element('w:bookmarkStart', id=2, name='HB_test_0'))
-        tbl.rows[0].cells[1].paragraphs[0].add_run('x=1')
-        c2_p = tbl.rows[0].cells[2].paragraphs[0]._p
-        c2_p.append(element('w:r'))
-        c2_p[-1].append(element('w:t'))
-        c2_p[-1][-1].text = '（1）'
-        c2_p.append(element('w:bookmarkEnd', id=2))
-        sect.addprevious(element('w:bookmarkEnd', id=1))
-        buf = BytesIO()
-        doc.save(buf)
-        buf.seek(0)
-        regions = bookmark_regions(Document(buf), 'HBD_test')
+            from hrs_bridge.ooxml import bookmark_regions
+        except ModuleNotFoundError:
+            src_path = ROOT / 'components/hrs-wps-bridge/hrs_bridge/ooxml.py'
+            tree = ast.parse(src_path.read_text('utf8'))
+            fn_node = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'bookmark_regions')
+            ns = {'E': E, 'deepcopy': deepcopy, 'qn': qn, 'BridgeError': RuntimeError}
+            exec(compile(ast.Module(body=[fn_node], type_ignores=[]), str(src_path), 'exec'), ns)
+            bookmark_regions = ns['bookmark_regions']
+
+        body = el('w:body')
+        body.append(el('w:bookmarkStart', id=1, name='HBD_test'))
+        tbl = E.SubElement(body, qn('w:tbl'))
+        tr = E.SubElement(tbl, qn('w:tr'))
+        c0_p = E.SubElement(E.SubElement(tr, qn('w:tc')), qn('w:p'))
+        c0_p.append(el('w:bookmarkStart', id=2, name='HB_test_0'))
+        c1_t = E.SubElement(E.SubElement(E.SubElement(E.SubElement(tr, qn('w:tc')), qn('w:p')), qn('w:r')), qn('w:t'))
+        c1_t.text = 'x=1'
+        c2_p = E.SubElement(E.SubElement(tr, qn('w:tc')), qn('w:p'))
+        c2_t = E.SubElement(E.SubElement(c2_p, qn('w:r')), qn('w:t'))
+        c2_t.text = '（1）'
+        c2_p.append(el('w:bookmarkEnd', id=2))
+        body.append(el('w:bookmarkEnd', id=1))
+        body.append(el('w:sectPr'))
+
+        doc = SimpleNamespace(_element=SimpleNamespace(body=body))
+        regions = bookmark_regions(doc, 'HBD_test')
         self.assertEqual(len(regions['HB_test_0']), 1)
         self.assertEqual(len(regions['HB_test_0'][0].xpath('./w:tr[1]/w:tc', namespaces=N)), 3)
 
     def test_locate_reviews_binds_multiple_utf16_ranges_including_footnotes(self):
         """Duplicate review markers in body and footnote definitions get distinct UTF-16 spans."""
-        from hrs_bridge.docx_import import _locate_reviews
+        import ast
+
+        try:
+            from hrs_bridge.docx_import import _locate_reviews
+        except ModuleNotFoundError:
+            src_path = ROOT / 'components/hrs-wps-bridge/hrs_bridge/docx_import.py'
+            tree = ast.parse(src_path.read_text('utf8'))
+            nodes = [
+                n for n in tree.body
+                if (isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == '_REVIEW_MARKERS' for t in n.targets))
+                or (isinstance(n, ast.FunctionDef) and n.name == '_locate_reviews')
+            ]
+            ns = {}
+            exec(compile(ast.Module(body=nodes, type_ignores=[]), str(src_path), 'exec'), ns)
+            _locate_reviews = ns['_locate_reviews']
+
         marker = '【公式待确认，见源 Word】'
         chunks = [
             f'首段😀：{marker} 与第二个 {marker}',
