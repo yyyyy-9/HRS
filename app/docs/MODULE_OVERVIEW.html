@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>模块说明 · HTML Report Studio</title><meta name="hrs-markdown-sha256" content="4f4b59c18923fb7b3af8d5bec1169ca6f911abcdaeaf343a60fa50ac8290518a"><style>/* 主题：原版蓝（blue）——只覆盖颜色 token，由 theme.css 派生 */
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>模块说明 · HTML Report Studio</title><meta name="hrs-markdown-sha256" content="af77e41c1efe897a90e1c3226648a2a9fa99864279661510870632e3d8bd8475"><style>/* 主题：原版蓝（blue）——只覆盖颜色 token，由 theme.css 派生 */
 /* HRS 单一颜色定义 v1（试行）
  * 所有组件只引用 var(--hrs-*)，不再写死色值。
  * 主题切换 = 覆盖本文件的变量。 */
@@ -650,7 +650,7 @@ li.hrs-task-item>p:first-child>input[type="checkbox"]:first-child{margin-left:-1
 .hrs-block-times time{font:inherit}
 [data-hrs-show-timestamps="0"] .hrs-block-times{display:none!important}
 .source-code-editor .cm-block-times::after{content:attr(data-created) "\A" attr(data-modified);display:block;padding:5px 0 8px;color:var(--hrs-muted);font-family:var(--font-ui,"Microsoft YaHei UI",sans-serif);font-size:11px;font-weight:400;line-height:1.45;white-space:pre;text-align:right;user-select:none;pointer-events:none}
-</style></head><body class="theme-engineering"><div class="docs-shell"><nav class="docs-nav"><div class="docs-brand">R. HTML Report Studio</div><div class="docs-desc">离线文档 · v2.8.0<br>不需要联网，也不会读取你的报告</div><div class="docs-actions"><a href="USER_GUIDE.html">使用手册</a><a href="CHANGELOG_READABLE.html">更新记录</a><a href="MODULE_OVERVIEW.html">模块说明</a></div><a class="level2" href="#section-2">统一定义与派生缓存</a>
+</style></head><body class="theme-engineering"><div class="docs-shell"><nav class="docs-nav"><div class="docs-brand">R. HTML Report Studio</div><div class="docs-desc">离线文档 · v2.9.0<br>不需要联网，也不会读取你的报告</div><div class="docs-actions"><a href="USER_GUIDE.html">使用手册</a><a href="CHANGELOG_READABLE.html">更新记录</a><a href="MODULE_OVERVIEW.html">模块说明</a></div><a class="level2" href="#section-2">统一定义与派生缓存</a>
 <a class="level2" href="#section-3">同源桌面宿主</a>
 <a class="level2" href="#section-4">Word beta 界面适配</a>
 <a class="level2" href="#section-5">渲染与输出配置</a>
@@ -670,6 +670,7 @@ li.hrs-task-item>p:first-child>input[type="checkbox"]:first-child{margin-left:-1
 <p>预览提交由preview_commit统一保留节点、清理失效间隔；不能把移入的相邻节点再当成待清理游标。文稿撤销沿原快照与时间元数据，源码编辑从 CodeMirror 事务记录改动区间和前后选区。其它整稿修改由 SourceMap 定位。source_projection 独立标记并按需滚动源码，分屏在最新预览提交后标出对应块。离线Reader消费导出时原notebook索引的DOM归属元数据，筛选专题和目录层级；object_catalog同时持有共享的章节/对象编号函数。筛选只改变显示，不增加解析器或改动源归档，公式号码复用原已生成字形，无需携带数学运行库。
 公式编辑由 formula_editor.js 惰性加载离线 MathLive，等待数学字体就绪后显示。配对上下标移动与结构间隙定位使用 MathLive 的公开接口。固定版本的 MathLive 复用每轮排版的原子节点索引，选区变化才重绘，范围合并保留单个原子的几何边界。源码包中的 tools/patch_mathlive_selection.py 可从标明摘要的上游包重建该修改。LaTeX 和可视区立即更新同一草稿，MathJax 排版示例合并连续输入，丢弃过期任务。report_equations.presentation 处理显示副本的显式 tag。section_operations（Python/JavaScript）各自消费已有 IR/SourceMap，提供章节范围与操作。outline_tree 只在树结构变化时重建节点，普通输入更新位置与文字。text_snippets 在用户数据区保存声明式内容，插入复用对象粘贴，引用沿原定位链。</p>
 <h2 id="section-2">统一定义与派生缓存</h2>
+<p><code>document_history.py</code> 通过文档 ID 读取磁盘稿及 <code>project_commit</code> 枚举、校验的备份。浏览器的 <code>document_history.js</code> 保持只读对照，用户明确选择后调用原载入或编辑事务。磁盘内容摘要和当前会话共同限制异步结果的有效范围。<code>object_navigation.js</code> 只消费渲染目录、专题投影和 SourceMap，不另建正文索引。</p>
 <p>分屏的输入跟随消费已提交预览的同一 SourceMap，<code>scroll_follow</code> 仲裁手动滚动与键入定位。引用选择复用对象目录和章节路径，标签与身份分开；新锚点及其引用在同一 CodeMirror 事务提交。</p>
 <p>文档检查面板沿用 <code>preflight</code> 的完整文本检查，以当前源快照和渲染模式接收结果。自动刷新与预览排版独立，问题定位复用当前 SourceMap。</p>
 <p>document_timestamps消费原report_contract IR和section_operations章节范围，管理可选的源快照绑定时间元数据；日期独立于Markdown，未知历史日期为null。服务草稿、正式保存、CLI受控提交和HTML回编复用同一实现。浏览器document_timestamps只用CodeMirror变更映射已有位置，并渲染对象下方的信息行，不维护第二份正文或时钟规则；显示时间属于不触发内容排版的设置。临时无效对象在原载体仍存在时保留已知时间，真正删除则移除。</p>
@@ -684,7 +685,7 @@ li.hrs-task-item>p:first-child>input[type="checkbox"]:first-child{margin-left:-1
 <h2 id="section-4">Word beta 界面适配</h2>
 <p>word_import.py/web/word_import.js是整篇Word的薄适配：本机选择DOCX、冻结原件及同名来源映射、复用word_export的匹配运行时/Pandoc设置，在隔离子进程调用Bridge from-docx。Bridge消费WPS共享图表布局和hyperlink_ranges，定位可保留的题注和书签，批量转换原生公式。受限JSON通道批量请求当前页面既有组图/表格/公式序列化。读取/待审/取消/失败分别处理，源摘要与暂存校验通过后沿原目录凭据、copy_project_tree和注册机制保存到新工程；登记失败保留完整新目录。进程、请求和快照均有期限，服务关闭/取消清理所属任务。导入/核对窗口共用Word导出的beta徽标构造与主题样式，未可靠映射的对象或目标以诊断返回。</p>
 <p>web/word_export.js 管模板选择、生成状态、错误和打开成品；word_export.py 只用标准库管理本机选择凭据、工程模板偏好与独立子进程。studio.py 复用现有 IR、revision 和正式／草稿附件校验冻结快照；独立便携包的 word_support 包含原 Bridge／WPS 核心与四个库，复用自带 Python；同源 browser_model.js 由当前页面提供模型，prepare／提交绑定快照，不另起 Node 或浏览器。原生公式才使用可选 Pandoc。Full 继续支持原完整 CLI。源范围、编号、模板契约和 Word 原生对象规则仍归原项目，不在 HRS 增加第二套编译器。</p>
-<p>Bridge 的 <code>docx_export.py</code> 在读取页面模型时校验图形结果，装配时复用已解码的图形；模板内章节和列表使用各自的编号实例，由同一处分配新 ID。<code>ooxml.py</code> 提供导出与回编共用的正文书签名及文档级指纹计算，按区间核对实际 Word 内容。<code>math_adapter.py</code> 只适配交给 Pandoc 的 TeX，原始文字继续由 HRS 源文和来源映射持有。</p>
+<p>Bridge 的 <code>docx_export.py</code> 在读取页面模型时校验图形结果，装配时复用已解码的图形；模板内章节和列表使用各自的编号实例，由同一处分配新 ID。<code>ooxml.py</code> 提供导出与回编共用的正文书签名、无框布局表配置及文档级指纹计算，按区间核对实际 Word 内容。<code>math_adapter.py</code> 只适配交给 Pandoc 的 TeX，<code>math_layout.py</code> 负责过长编号行间公式的顶层语义分行估算，原始文字继续由 HRS 源文和来源映射持有。</p>
 <p>report_workspace.js提供范围/恢复/管理选择与任务进度，report_workspace.py管理有界任务、分块附件和可逆生命周期；studio.py只沿原revision/资源/目录选择接口提交。operations.js集中UI租约和请求期限，避免相互解锁。临时稿默认独立；用户审查差异并确认后，可沿冻结范围/共享定义显式同步，复用原锁/备份/原子保存。独立保存另分配新身份，旧临时稿保留。图片对象转换在确认目录后应用，取消选择不改写源文。preflight.js统一页面输出诊断，Python接口只标出源码契约范围；安装cli委托这些已有读/检查/提交/HTML实现。</p>
 <h2 id="section-5">渲染与输出配置</h2>
 <p><code>web/render_profile.js</code>在原Marked和SourceMap上派生两模式的章号、摘要范围、HTML显示策略及Word装饰降级；编辑器、阅读包与Bridge共用它。<code>render_profile.py</code>验证模式与显示选项，并消费既有IR提供工程标题输出检查；文档检查、HTML CLI和Bridge调用同一规则。它们不建立第二份对象IR，不改变内容真源、编号对象身份或资源校验。</p>

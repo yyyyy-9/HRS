@@ -24,7 +24,7 @@ function create(ctx){
   }catch{host.textContent='最近打开加载失败';}
  }
 
- async function load(documentId='new',template='engineering',{recover=true,draftId=null}={}){
+ async function load(documentId='new',template='engineering',{recover=true,draftId=null,expectedRevision=null}={}){
   const release=operations.acquire({nodes:document.querySelectorAll('#app button,#app input,#app select'),editing:true});
   ctx.clearPreviewEdit();ctx.getScrollFollow()?.suspend();
   ctx.clearTimers();ctx.clearHistoryFeedback();
@@ -36,6 +36,7 @@ function create(ctx){
   try{
    const data=await api('/api/doc?document_id='+encodeURIComponent(documentId)+'&template='+encodeURIComponent(template));
    if(session!==state.session)return;
+   if(expectedRevision&&data.revision!==expectedRevision)throw Error('磁盘稿再次变化，请重新对照');
    const colorTheme=await root.ReportTheme.apply(document,urlColorTheme||data.color_theme);
    if(session!==state.session)return;
    ctx.clearDocumentRenderCaches();sourceProjection.set(null);
@@ -325,7 +326,7 @@ function create(ctx){
 
  async function save(force=false){
   await ctx.getPresentationWait();
-  ctx.commitSource();ctx.cancelDraftTimer();ctx.commitFocusedVisual();
+  ctx.commitSource();ctx.commitFocusedVisual();
   if(state.saving)throw Error('上一笔正式保存尚未完成');
   const snapshot=state.md,session=state.session,images=localImageObjectEdits();
   if(!state.dirty&&!force&&state.documentId!=='new'&&!images.edits.length){ctx.updateDirty();return;}
@@ -338,10 +339,12 @@ function create(ctx){
    const moved=await migrateProject();if(!moved)throw Error('尚未迁移到独立工程目录，正式保存已取消');
   }
   if(!state.markdownFile)normalizeLocalImageObjects(snapshot===state.md?images:undefined);
+  // Keep autosave active while the destination picker can still be cancelled.
+  ctx.cancelDraftTimer();
   const pendingDraft=state.markdownFile&&state.dirty&&state.draftSnapshot?.markdown!==state.md?ctx.queueDraft():state.draftQueue;
   state.saving=true;const release=operations.acquire({nodes:document.querySelectorAll('[data-insert],#btn-undo,#btn-redo'),editing:true});
   ctx.updateDirty();
-  let acknowledged=false,notices=[];
+  let acknowledged=false,conflict=false,notices=[];
   try{
    await pendingDraft;
    const md=state.md,docId=state.documentId,did=state.draftId;
@@ -377,14 +380,20 @@ function create(ctx){
   }catch(e){
    if(acknowledged)notices.push('保存后的界面刷新未完成：'+e.message);
    else{
-    state.draftError=e.status===409?false:state.draftError;
-    ctx.status('error',e.status===409?'正式稿冲突 · 草稿仍在':'正式保存失败');
-    if(e.status===409)ctx.toast('正式文件已被另一程序修改；保留恢复草稿。请检查后再提交，不能覆盖外部变更。');
+    conflict=e.status===409;
+    if(conflict)root.dispatchEvent(new Event('hrs-check-disk'));
     throw e;
    }
   }finally{
    state.saving=false;release();
-   if(!state.draftError&&state.md===state.savedMd)ctx.updateDirty();
+   if(!acknowledged&&session===state.session){
+    const failedSource=state.md;
+    if(state.dirty&&state.draftSnapshot?.markdown!==failedSource)await ctx.queueDraft();
+    if(session===state.session&&failedSource===state.md&&!state.saving){
+     const backup=state.draftSnapshot?.markdown===state.md?' · 草稿已备份':state.dirty?' · 草稿尚未确认':'';
+     ctx.status('error',(conflict?'正式稿冲突':'正式保存失败')+backup);
+    }
+   }else if(!state.draftError&&state.md===state.savedMd)ctx.updateDirty();
    if(acknowledged&&notices.length){ctx.status('draft','正文已保存 · 有附带事项待处理');ctx.toast(notices.join('；'));}
   }
  }

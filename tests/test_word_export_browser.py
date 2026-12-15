@@ -201,4 +201,51 @@ class WordUI(ManualService):
         self.assertEqual(len(meta['derived_sections']),1)
         self.open_word();self.assertEqual(self.page.locator('#word-notes-mode').input_value(),'references');self.page.locator('#modal-cancel').click()
 
+    def test_06_list_unification_and_nested_indents(self):
+        raw=('# 列表格式专项\n\n## 正文\n\n- 顶层无序甲\n- 顶层无序乙\n\n'
+             '1. 顶层有序一\n2. 顶层有序二\n   - 嵌套无序子项\n   - 嵌套无序次项\n\n'
+             '1. 顶层含嵌套有序\n   1. 嵌套有序子项\n\n'
+             '<!-- hrs:list style=lower-alpha -->\n1. 显式字母样式\n')
+        source(self.page,raw);self.open_word();output=self.compile()
+        ns={'w':'http://schemas.openxmlformats.org/wordprocessingml/2006/main'}
+        W='{'+ns['w']+'}'
+        with zipfile.ZipFile(output) as archive:
+            doc_xml=E.fromstring(archive.read('word/document.xml'))
+            num_xml=E.fromstring(archive.read('word/numbering.xml'))
+        num_to_abs={n.get(W+'numId'):n.find(W+'abstractNumId').get(W+'val') for n in num_xml.findall(W+'num')}
+        levels={}
+        for a in num_xml.findall(W+'abstractNum'):
+            aid=a.get(W+'abstractNumId')
+            for lvl in a.findall(W+'lvl'):
+                ind=lvl.find(W+'pPr/'+W+'ind')
+                levels[(aid,lvl.get(W+'ilvl'))]={
+                    'fmt':lvl.find(W+'numFmt').get(W+'val'),
+                    'txt':lvl.find(W+'lvlText').get(W+'val'),
+                    'suff':lvl.find(W+'suff').get(W+'val') if lvl.find(W+'suff') is not None else None,
+                    'ind':{k.split('}')[-1]:v for k,v in ind.attrib.items()} if ind is not None else {},
+                }
+        by_text={}
+        for p in doc_xml.xpath('//w:body/w:p[w:pPr/w:numPr]',namespaces=ns):
+            text=''.join(p.xpath('.//w:t/text()',namespaces=ns))
+            if not text:continue
+            self.assertEqual(p.xpath('./w:pPr/w:pStyle/@w:val',namespaces=ns),['ListParagraph'])
+            self.assertFalse(p.xpath('./w:pPr/w:ind',namespaces=ns))
+            nid=p.xpath('./w:pPr/w:numPr/w:numId/@w:val',namespaces=ns)[0]
+            ilvl=p.xpath('./w:pPr/w:numPr/w:ilvl/@w:val',namespaces=ns)[0]
+            by_text[text]=(ilvl,levels[(num_to_abs[nid],ilvl)])
+        for label in ('顶层无序甲','顶层无序乙','顶层有序一','顶层有序二','顶层含嵌套有序'):
+            ilvl,info=by_text[label]
+            self.assertEqual((ilvl,info['fmt'],info['txt'],info['suff']),('0','decimal','%1.','space'))
+            self.assertEqual((info['ind'].get('left'),info['ind'].get('firstLine'),info['ind'].get('hanging')),('0','0','0'))
+        for label in ('嵌套无序子项','嵌套无序次项'):
+            ilvl,info=by_text[label]
+            self.assertEqual((ilvl,info['fmt'],info['txt'],info['suff']),('1','bullet','•','space'))
+            self.assertEqual((info['ind'].get('left'),info['ind'].get('hanging')),('340','57'))
+        ilvl,info=by_text['嵌套有序子项']
+        self.assertEqual((ilvl,info['fmt'],info['txt'],info['suff']),('1','decimal','%2.','space'))
+        self.assertEqual((info['ind'].get('left'),info['ind'].get('hanging')),('340','57'))
+        ilvl,info=by_text['显式字母样式']
+        self.assertEqual((ilvl,info['fmt'],info['txt'],info['suff']),('0','lowerLetter','%1.','space'))
+        self.assertEqual((info['ind'].get('left'),info['ind'].get('firstLine'),info['ind'].get('hanging')),('0','0','0'))
+
 if __name__=='__main__':unittest.main()

@@ -57,6 +57,10 @@ description: Author, inspect, edit, validate, and export engineering/scientific 
 - **Do not** manually prefix section numbers (`## 1.1 引言` triggers `HEADING_SOURCE_PREFIX` because HRS numbers headings automatically; only pass `--accept-numbered-headings` when preserving legacy numbered headings intentionally).
 - Optional stable anchor: `## 实验装置 {#sec-setup}` -> cite as `@sec:sec-setup`.
 
+### Lists (Avoid Nested Lists)
+- **Avoid nested lists whenever possible.** Prefer flat single-level lists (`1. ...` / `2. ...` or `- ...`), or split multi-level details into child headings (`###` / `####`), concise paragraphs, or a compact table instead of nesting a sub-list inside a list item.
+- In Word (`.docx`) export, top-level ordinary Markdown lists unify to `1.` / `2.` numbering (`0 cm` number indent, `0 cm` text indent, space after number); if nested lists are unavoidable, they keep their Markdown list markers at `0.5 cm` / `0.6 cm` with a space after the marker.
+
 ### Figures & Image Groups
 - Single image (`report-figure`): `"alt"` is optional (defaults to `""`; when provided, must be a string <= 300 chars; recommended for accessibility), `"src"` MUST point to local `assets/...` (external URLs trigger `EXTERNAL_IMAGE`).
 - Multi-panel group (`2..12` local images, shared figure number):

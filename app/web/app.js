@@ -9,6 +9,7 @@ const REQUIRED_SCRIPTS=['marked','Flow','ReportClone','ReportTableContent','Repo
 REQUIRED_SCRIPTS.push('ReportDocumentSearch','ReportSettings','ReportProfile','ReportTheme','ReportNotebook','ReportPreviewImages','ReportPreflight','ReportOperations','ReportPreviewCommit','ReportWordImport');
 REQUIRED_SCRIPTS.push('ReportFormulaEditor','ReportSections','ReportOutline','ReportSnippets','ReportViewControls','ReportTimestamps');
 REQUIRED_SCRIPTS.push('ReportEditorChrome','ReportMathTypeset','ReportTableCards','ReportFigureDialogs','ReportPreviewEditor','ReportPreviewNav','ReportCheckUI','ReportHTMLExporter','ReportProjectLifecycle','ReportReferences');
+REQUIRED_SCRIPTS.push('ReportDocumentHistory','ReportObjectNavigation');
 const missingScripts=REQUIRED_SCRIPTS.filter(name=>typeof window[name]==='undefined');
 if(missingScripts.length){
  const indicator=$('save-indicator');if(indicator){indicator.className='status error';indicator.textContent='本地静态依赖缺失';}
@@ -26,7 +27,7 @@ state.colorTheme=ReportTheme.normalize();state.hasNumberPreference=false;
 
 let debounceDraft=null,debounceRender=null,mathRecords=new Map();
 let positionMap=null,pipeTableIndex=[],referenceRecords=new WeakMap();
-let documentSearch=null,previewImages=null,activeLinks=null,presentationWait=Promise.resolve();
+let documentSearch=null,objectNav=null,documentHistory=null,previewImages=null,activeLinks=null,presentationWait=Promise.resolve();
 let renderedKey='',renderContext='',parsedDocument=null,topicFocus=null,pendingTopicPosition=null;
 let deferredTimestamps=null,lastTOC=[],outlineView=null;
 const displayChanges=[];
@@ -219,6 +220,7 @@ function persistPresentation(changes,onApplied=async()=>{}){
 }
 function updateDirty(){
  state.dirty=state.md!==state.savedMd;
+ documentHistory?.sync();
  if(state.draftError){editorChrome.status('error','草稿备份失败 · 请重试或手动保存');return;}
  if(state.exiting){editorChrome.status('','正在备份草稿并退出…');return;}
  if(state.saving){editorChrome.status('','正在保存正式文档…');return;}
@@ -517,6 +519,7 @@ async function buildDocumentView(source,{focus=null,isCurrent=()=>true,reuse=new
 function updateOutline(model,profile){
  lastTOC=profile.headings.map(({index,number})=>{const {token,start,end}=model.map.blocks[index];return {level:token.depth,text:(number?number+' ':'')+ReportNotebook.title(token),start,end,id:'docblock-'+index};});
  buildTOC(lastTOC);
+ objectNav?.update(model,currentTopic(model));
 }
 async function render(){
  if(state.visualFocused||previewEditor.isCaptionEditing())return;
@@ -781,10 +784,17 @@ function init(){
  previewImages=ReportPreviewImages.attach({preview,scroller:preview.closest('.page-scroll'),capture:previewNav.previewViewportAnchor,restore:previewNav.restorePreviewViewport});
  $('topic-select').onchange=async()=>{try{editorChrome.commitSource();previewEditor.commitFocusedVisual();const model=documentModel(state.md),topic=model.notebook.topics.find(t=>t.key===$('topic-select').value);focusTopic(topic,model);await render();if(topic)await previewNav.locateRange({start:topic.start,end:topic.start},{origin:'reference'});else preview.closest('.page-scroll').scrollTop=0;}catch(error){toast(error.message);}};
  previewNav.initScrollFollow();previewEditor.bindPreview();
+ objectNav=ReportObjectNavigation.attach({$,state,locate:range=>previewNav.locateRange(range,{origin:'reference'}),toast});
+ documentHistory=ReportDocumentHistory.attach({
+  $,state,api,operations,toast,modal:opts=>editorChrome.modal(opts),finishDraftWrites,
+  commit:()=>{editorChrome.commitSource();previewEditor.commitFocusedVisual();},
+  reload:expectedRevision=>projectLifecycle.load(state.documentId,state.template,{recover:false,expectedRevision}),
+  restore:async md=>{focusTopic(null);sourceProjection.set(null);changed(md,'restore-history');await render();}
+ });
  documentSearch=ReportDocumentSearch.attach({
   panel:$('document-search'),editor,preview,
   getSource:()=>state.md,getView:()=>state.view,onError:msg=>toast(msg),
-  getRange:scope=>{const topic=scope==='topic'?currentTopic(documentModel(state.md)):null;return topic?{start:topic.start,end:topic.end}:{start:0,end:state.md.length};},
+  getRange:scope=>scope==='topic'?(topicFocus&&currentTopic(documentModel(state.md))):{start:0,end:state.md.length},
   canReplace:()=>state.view!=='reading'&&!state.saving&&!operations.editing,
   replace:async({source,matches,text,all,range,scope})=>{
    previewEditor.commitFocusedVisual();if(state.md!==source||state.saving||state.view==='reading'||operations.editing)throw Error('文稿或编辑状态已变化，请重新查找');

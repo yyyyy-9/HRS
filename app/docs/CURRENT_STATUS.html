@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>当前版本状态 · HTML Report Studio</title><meta name="hrs-markdown-sha256" content="ae60006e3d5606f361e67a9e2f6bae8673ba1115c159830d036a6673e29d8300"><style>/* 主题：原版蓝（blue）——只覆盖颜色 token，由 theme.css 派生 */
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>当前版本状态 · HTML Report Studio</title><meta name="hrs-markdown-sha256" content="7a5e6964c11791d340033811e2be6ad0d817135a9943a9ee299ce4da466461fe"><style>/* 主题：原版蓝（blue）——只覆盖颜色 token，由 theme.css 派生 */
 /* HRS 单一颜色定义 v1（试行）
  * 所有组件只引用 var(--hrs-*)，不再写死色值。
  * 主题切换 = 覆盖本文件的变量。 */
@@ -650,10 +650,12 @@ li.hrs-task-item>p:first-child>input[type="checkbox"]:first-child{margin-left:-1
 .hrs-block-times time{font:inherit}
 [data-hrs-show-timestamps="0"] .hrs-block-times{display:none!important}
 .source-code-editor .cm-block-times::after{content:attr(data-created) "\A" attr(data-modified);display:block;padding:5px 0 8px;color:var(--hrs-muted);font-family:var(--font-ui,"Microsoft YaHei UI",sans-serif);font-size:11px;font-weight:400;line-height:1.45;white-space:pre;text-align:right;user-select:none;pointer-events:none}
-</style></head><body class="theme-engineering"><div class="docs-shell"><nav class="docs-nav"><div class="docs-brand">R. HTML Report Studio</div><div class="docs-desc">离线文档 · v2.8.0<br>不需要联网，也不会读取你的报告</div><div class="docs-actions"><a href="USER_GUIDE.html">使用手册</a><a href="CHANGELOG_READABLE.html">更新记录</a><a href="MODULE_OVERVIEW.html">模块说明</a></div><a class="level2" href="#section-2">编辑与文稿</a>
+</style></head><body class="theme-engineering"><div class="docs-shell"><nav class="docs-nav"><div class="docs-brand">R. HTML Report Studio</div><div class="docs-desc">离线文档 · v2.9.0<br>不需要联网，也不会读取你的报告</div><div class="docs-actions"><a href="USER_GUIDE.html">使用手册</a><a href="CHANGELOG_READABLE.html">更新记录</a><a href="MODULE_OVERVIEW.html">模块说明</a></div><a class="level2" href="#section-2">编辑与文稿</a>
 <a class="level2" href="#section-3">HTML与Word</a>
 <a class="level2" href="#section-4">程序接口</a>
 <a class="level2" href="#section-5">支持范围</a></nav><main class="docs-main"><article class="docs-paper" data-hrs-reader-root="1"><h1 id="section-1">当前状态</h1>
+<p>工程与直接编辑 Markdown 共用磁盘版本核对、历史对照和显式恢复。只在前台周期核对正文及返回窗口时检查，不自动替换编辑内容。正常保存仍由原有的版本检查、写锁和原子提交保护。历史轮换只清理文件名、时间与内容摘要符合约定的旧备份。</p>
+<p>左侧图表和行间公式导航使用与渲染相同的目录范围和编号。Word 导入待确认项按导入快照中的 UTF-16 范围定位。编号公式分行复用已测片段，带注释或影响后续内容的样式声明保留整式。</p>
 <p>可视公式拖选复用当前排版的命中节点，选区或光标变化时才请求重新绘制。计算分式、上下标等结构的命中范围时保留各符号的独立边界。LaTeX 草稿随编辑立即同步，窗口内 MathJax 排版示例在短暂停顿后刷新，过期结果直接丢弃。</p>
 <p>自由笔记HTML阅读器消费原专题索引的导出元数据，支持专题范围、目录层级及专题序列，跨专题链接展开目标范围，完整归档不受阅读筛选影响。预览增量更新先移除失效间隔再放置保留节点；连续空行变化不丢后续正文。软换行、空白行分段、强制换行和Setext标题继续沿原Markdown解析。</p>
 <p>文稿撤销／重做共用同一份历史。源码按连续输入、删除方向和光标移动等编辑边界分组，组合输入确认后记为一步。按钮与快捷键恢复对应光标或选区，源码即时标记变更，预览随后定位最后一步。Markdown 单栏在当前视图内定位。

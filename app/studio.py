@@ -39,6 +39,7 @@ from file_io import atomic_write, digest, write_json
 from host_services import pick_browser
 from interface_types import ApiError, DraftResponse, SaveResponse
 from project_commit import backup_report, commit_report, report_lock
+from document_history import inspect_document
 from project_workspace import (
     ProjectRegistry,
     is_link,
@@ -1172,6 +1173,7 @@ class Handler(BaseHTTPRequestHandler):
             '/api/export/open-folder': self._post_open_export_folder,
             '/api/report-workspace': lambda r: studio_exports.handle_report_workspace(self, r, check_image_fn=check_image),
             '/api/validate': self.validate,
+            '/api/document-history': lambda r: self.resp(inspect_document(self.server, self._docid(r), r)),
             '/api/pdf-snapshot': lambda r: studio_exports.pdf_snapshot(self, r, audit_fn=audit_export, render_pdf_fn=render_pdf),
             '/api/pdf/store': lambda r: studio_exports.store_pdf_export(
                 self, r, audit_fn=audit_export, render_pdf_fn=render_pdf, check_image_fn=check_image

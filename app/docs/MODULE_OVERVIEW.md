@@ -5,6 +5,8 @@
 
 ## 统一定义与派生缓存
 
+`document_history.py` 通过文档 ID 读取磁盘稿及 `project_commit` 枚举、校验的备份。浏览器的 `document_history.js` 保持只读对照，用户明确选择后调用原载入或编辑事务。磁盘内容摘要和当前会话共同限制异步结果的有效范围。`object_navigation.js` 只消费渲染目录、专题投影和 SourceMap，不另建正文索引。
+
 分屏的输入跟随消费已提交预览的同一 SourceMap，`scroll_follow` 仲裁手动滚动与键入定位。引用选择复用对象目录和章节路径，标签与身份分开；新锚点及其引用在同一 CodeMirror 事务提交。
 
 文档检查面板沿用 `preflight` 的完整文本检查，以当前源快照和渲染模式接收结果。自动刷新与预览排版独立，问题定位复用当前 SourceMap。
@@ -33,7 +35,7 @@ word_import.py/web/word_import.js是整篇Word的薄适配：本机选择DOCX、
 
 web/word_export.js 管模板选择、生成状态、错误和打开成品；word_export.py 只用标准库管理本机选择凭据、工程模板偏好与独立子进程。studio.py 复用现有 IR、revision 和正式／草稿附件校验冻结快照；独立便携包的 word_support 包含原 Bridge／WPS 核心与四个库，复用自带 Python；同源 browser_model.js 由当前页面提供模型，prepare／提交绑定快照，不另起 Node 或浏览器。原生公式才使用可选 Pandoc。Full 继续支持原完整 CLI。源范围、编号、模板契约和 Word 原生对象规则仍归原项目，不在 HRS 增加第二套编译器。
 
-Bridge 的 `docx_export.py` 在读取页面模型时校验图形结果，装配时复用已解码的图形；模板内章节和列表使用各自的编号实例，由同一处分配新 ID。`ooxml.py` 提供导出与回编共用的正文书签名及文档级指纹计算，按区间核对实际 Word 内容。`math_adapter.py` 只适配交给 Pandoc 的 TeX，原始文字继续由 HRS 源文和来源映射持有。
+Bridge 的 `docx_export.py` 在读取页面模型时校验图形结果，装配时复用已解码的图形；模板内章节和列表使用各自的编号实例，由同一处分配新 ID。`ooxml.py` 提供导出与回编共用的正文书签名、无框布局表配置及文档级指纹计算，按区间核对实际 Word 内容。`math_adapter.py` 只适配交给 Pandoc 的 TeX，`math_layout.py` 负责过长编号行间公式的顶层语义分行估算，原始文字继续由 HRS 源文和来源映射持有。
 
 report_workspace.js提供范围/恢复/管理选择与任务进度，report_workspace.py管理有界任务、分块附件和可逆生命周期；studio.py只沿原revision/资源/目录选择接口提交。operations.js集中UI租约和请求期限，避免相互解锁。临时稿默认独立；用户审查差异并确认后，可沿冻结范围/共享定义显式同步，复用原锁/备份/原子保存。独立保存另分配新身份，旧临时稿保留。图片对象转换在确认目录后应用，取消选择不改写源文。preflight.js统一页面输出诊断，Python接口只标出源码契约范围；安装cli委托这些已有读/检查/提交/HTML实现。
 

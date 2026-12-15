@@ -104,11 +104,15 @@ class AgentFriendlyContracts(unittest.TestCase):
         rc_sch, sch_res = self.run_cli('schema', 'table')
         self.assertEqual(rc_sch, 0)
         self.assertIn('report-table-v1', sch_res['template'])
+        rc_ref, ref_res = self.run_cli('schema', 'references')
+        self.assertEqual(rc_ref, 0)
+        self.assertTrue(any('嵌套列表' in tip or '列表嵌套' in tip for tip in ref_res['pitfalls']))
 
         rc_sk, sk_res = self.run_cli('skill', 'show')
         self.assertEqual(rc_sk, 0)
         self.assertEqual(sk_res['name'], 'hrs-report')
         self.assertIn('hrs check', sk_res['content'])
+        self.assertIn('Avoid nested lists', sk_res['content'])
         self.assertIn('references/syntax_and_workflows.md', sk_res['references'])
 
         export_skills = self.root / 'exported_skills'

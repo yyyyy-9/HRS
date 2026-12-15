@@ -18,7 +18,11 @@ function renderedMatches(article,query,matchCase){
   visibility.set(element,okay);return okay;
  }
  while((node=walker.nextNode())){
-  if(node.nodeType===Node.ELEMENT_NODE){if(node.tagName==='BR')lineBreak=true;continue;}
+  if(node.nodeType===Node.ELEMENT_NODE){
+   if(node.tagName==='BR')lineBreak=true;
+   if(node.matches('.markdown-math,img,svg,math'))group=null;
+   continue;
+  }
   if(!node.data||!searchable(node.parentElement))continue;
   const unit=node.parentElement.closest('p,h1,h2,h3,h4,h5,h6,td,th,li,pre,figcaption,caption,summary,dt,dd,div')||article;
   if(!group||group.unit!==unit){group={unit,text:'',nodes:[]};groups.push(group);}
@@ -46,7 +50,7 @@ function attach({panel,editor,preview,getSource,getView,prepare,getRange=()=>({s
  const matchCase=panel.querySelector('#search-case'),previous=panel.querySelector('#search-prev'),next=panel.querySelector('#search-next');
  const replacement=panel.querySelector('#replace-query'),replaceScope=panel.querySelector('#replace-scope'),one=panel.querySelector('#replace-current'),all=panel.querySelector('#replace-all'),replaceStatus=panel.querySelector('#replace-status');
  const layer=document.createElement('div');layer.className='hrs-search-layer';layer.setAttribute('aria-hidden','true');document.body.append(layer);
- let matches=[],index=-1,lastSide='source',sequence=0,paintFrame=0;
+ let matches=[],index=-1,lastSide='source',sequence=0,paintFrame=0,hadTopic=false;
  const scroller=preview.closest('.page-scroll');
  function clearPaint(){layer.replaceChildren();if(root.CSS?.highlights){CSS.highlights.delete('hrs-search-all');}}
  function paint(){
@@ -68,6 +72,10 @@ function attach({panel,editor,preview,getSource,getView,prepare,getRange=()=>({s
  function update(){
   if(panel.hidden)return;
   document.body.dataset.hrsSearchScope=scope.value;
+  const hasTopic=!!getRange('topic');
+  replaceScope.querySelector('option[value=topic]').disabled=!hasTopic;
+  if(!hasTopic||!hadTopic)replaceScope.value=hasTopic?'topic':'all';
+  hadTopic=hasTopic;
   panel.querySelector('.search-help').textContent=scope.value==='source'?(replaceScope.value==='topic'?'当前专题，含折叠源码':'全文查找，含折叠源码'):'按渲染正文全文查找，显示全部专题';
   const range=getRange(replaceScope.value);
   matches=scope.value==='source'?occurrences(getSource(),query.value,matchCase.checked).filter(m=>m.start>=range.start&&m.end<=range.end):renderedMatches(preview,query.value,matchCase.checked);
@@ -116,7 +124,7 @@ function attach({panel,editor,preview,getSource,getView,prepare,getRange=()=>({s
   else if(focusReplace&&!replacement.disabled)replacement.focus();
  }
  function close(){
-  sequence++;panel.hidden=true;delete document.body.dataset.hrsSearchOpen;delete document.body.dataset.hrsSearchScope;clearPaint();editor.clearHighlight();
+  sequence++;panel.hidden=true;hadTopic=false;delete document.body.dataset.hrsSearchOpen;delete document.body.dataset.hrsSearchScope;clearPaint();editor.clearHighlight();
   if(scope.value==='source')editor.focus();else scroller.focus({preventScroll:true});
  }
  query.addEventListener('input',()=>{index=-1;update();navigate(0,true);});

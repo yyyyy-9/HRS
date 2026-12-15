@@ -29,6 +29,38 @@ def zero_indent(p):
     pr.append(element('w:ind',left=0,right=0,firstLine=0,firstLineChars=0,hanging=0,hangingChars=0,leftChars=0,rightChars=0))
 
 
+def set_jc(p_node, alignment):
+    pr = p_node.get_or_add_pPr()
+    for old in list(pr):
+        if old.tag == qn('w:jc'):
+            pr.remove(old)
+    pr.append(element('w:jc', val=alignment))
+
+
+def configure_borderless_table(table, total_width, col_widths, *, cell_margins):
+    """Configure a fixed-width centered borderless layout table in OOXML order."""
+    table.autofit = False
+    pr = table._tbl.tblPr
+    for child in list(pr):
+        pr.remove(child)
+    borders = element('w:tblBorders')
+    for edge in ('top', 'left', 'bottom', 'right', 'insideH', 'insideV'):
+        borders.append(element('w:' + edge, val='nil'))
+    margins = element('w:tblCellMar')
+    for edge, value in cell_margins:
+        margins.append(element('w:' + edge, w=value, type='dxa'))
+    pr.extend([
+        element('w:tblW', w=total_width, type='dxa'),
+        element('w:jc', val='center'),
+        element('w:tblInd', w=0, type='dxa'),
+        borders,
+        element('w:tblLayout', type='fixed'),
+        margins,
+    ])
+    for col, width in zip(table._tbl.tblGrid, col_widths):
+        col.set(qn('w:w'), str(width))
+
+
 def field(p,instruction,value):
     f=element('w:fldSimple',instr=instruction);r=element('w:r');t=element('w:t');t.text=str(value);r.append(t);f.append(r);p._p.append(f)
 
@@ -212,6 +244,7 @@ def bookmark_regions(doc,scope_name=None):
     def slice_node(node):
         nonlocal active,active_id,scope_id,scope_seen,scope_open,scope_closed,pending_first
         owner_before=active
+        opened_here=None
         name=E.QName(node).localname
         if name=='bookmarkStart':
             label=node.get(qn('w:name'),'')
@@ -258,6 +291,7 @@ def bookmark_regions(doc,scope_name=None):
             local=E.QName(child).localname
             if local.endswith('Pr') or local=='tblGrid':
                 properties.append(deepcopy(child));continue
+            before_child = active
             for owner,part in slice_node(child).items():
                 if owner not in pieces:
                     clone=deepcopy(node)
@@ -265,8 +299,22 @@ def bookmark_regions(doc,scope_name=None):
                     clone.extend(deepcopy(properties));clone.text=None
                     pieces[owner]=clone
                 pieces[owner].append(part)
-        if not pieces and owner_before is not None and owner_before==active and name in ('p','r','tc','tr','tbl'):
-            pieces[active]=deepcopy(node)
+            if before_child is None and active is not None and opened_here is None:
+                opened_here = active
+        if not pieces and name in ('p','r','tc','tr','tbl'):
+            target = (
+                active if (owner_before is not None and owner_before == active)
+                else active if (owner_before is None and active is not None and name in ('p', 'tc'))
+                else owner_before if (owner_before is not None and active is None and name in ('p', 'tc'))
+                else opened_here if (owner_before is None and opened_here is not None and name == 'p')
+                else None
+            )
+            if target is not None:
+                clone = deepcopy(node)
+                for old in list(clone):
+                    if E.QName(old).localname in ('bookmarkStart', 'bookmarkEnd'):
+                        clone.remove(old)
+                pieces[target] = clone
         return pieces
     body=E.fromstring(E.tostring(doc._element.body))
     for node in body:

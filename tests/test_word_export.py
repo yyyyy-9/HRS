@@ -209,4 +209,130 @@ class WordBoundaries(unittest.TestCase):
         self.assertIn('写入导入快照',reply['error']);self.assertTrue((self.root/'chosen.docx').is_file())
 
 
+class MathLayoutTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        bridge_root = str(ROOT / 'components' / 'hrs-wps-bridge')
+        if bridge_root not in sys.path:
+            sys.path.insert(0, bridge_root)
+        from hrs_bridge.math_layout import split_display_math
+        cls.split = staticmethod(split_display_math)
+
+    def test_respects_explicit_multiline_and_short_equations(self):
+        # HRS-2.9 WORD-MATH: a cut cannot turn the end of a TeX comment into data.
+        commented = 'x=1 % ' + ' + '.join(['777777', '888888', '999999'] * 3) + '\n + 2'
+        self.assertEqual(self.split(commented, max_em=10.0), [commented])
+        escaped = r'a=10\%+20\%+30\%+40\%+50\%+60\%'
+        self.assertGreater(len(self.split(escaped, max_em=10.0)), 1)
+        # Unbraced top-level style/macro declarations stay intact, while braced
+        # local style groups ({\rm ...}, {\bf ...}, {\displaystyle ...}) still split.
+        bare_rm = r'\rm a_1 + a_2 + a_3 + a_4 + a_5 + a_6 + a_7 + a_8 + a_9 + a_{10}'
+        self.assertEqual(self.split(bare_rm, max_em=10.0), [bare_rm])
+        macro_def = r'{\def\x{a}} \x_1 + \x_2 + \x_3 + \x_4 + \x_5 + \x_6 + \x_7'
+        self.assertEqual(self.split(macro_def, max_em=10.0), [macro_def])
+        braced_rm = r'\Phi_{\rm total}(x) = \Phi_{\rm static}(x) + \Delta\Phi_{\rm thermal}(x) + \Delta\Phi_{\rm dynamic}(x) + \Delta\Phi_{\rm residual}(x)'
+        self.assertGreater(len(self.split(braced_rm, max_em=26.8)), 1)
+        braced_bf = r'{\bf E}(r,t) = {\bf E}_0 \exp(i{\bf k}\cdot{\bf r} - i\omega t) + {\bf E}_1 \exp(i{\bf k}_1\cdot{\bf r} - i\omega_1 t)'
+        self.assertGreater(len(self.split(braced_bf, max_em=26.8)), 1)
+        braced_disp = r'S(z) = {\displaystyle \frac{|h_{\mathrm{chief}}(z)|}{|r_{\mathrm{marg}}(z)|}}, \qquad \mathrm{SAR}(z) = \mathrm{sign}(h_{\mathrm{chief}}(z)) \frac{|r_{\mathrm{marg}}(z)|}{|h_{\mathrm{chief}}(z)| + |r_{\mathrm{marg}}(z)|}'
+        self.assertGreater(len(self.split(braced_disp, max_em=26.8)), 1)
+        aligned = r'\begin{aligned}a &= b + c + d + e + f + g \\ &= h + i + j + k + l\end{aligned}'
+        self.assertEqual(self.split(aligned, max_em=10.0), [aligned])
+        manual = r'a = b + c + d + e + f \\ g = h + i + j + k'
+        self.assertEqual(self.split(manual, max_em=10.0), [manual])
+        short = r'\mathbf{c}_0 = -(\mathbf{A}_0^\top \mathbf{A}_0 + \lambda\mathbf{I})^{-1}\mathbf{A}_0^\top \mathbf{w}_0'
+        self.assertEqual(self.split(short, max_em=26.8), [short])
+
+    def test_semantic_break_priorities_and_delimiter_safety(self):
+        # Clause separator (, \qquad) breaks cleanly after comma.
+        clauses = (r'\Phi_f^*(x_s, y_s) = \bar{\Phi}^*(x_s, y_s) + \Delta\Phi_f^*(x_s, y_s), \qquad '
+                   r'\bar{\Phi}^*(x_s, y_s) \equiv \sum_{f=1}^{M} w_f\,\Phi_f^*(x_s, y_s), \qquad '
+                   r'\sum_{f=1}^{M} w_f\,\Delta\Phi_f^*(x_s, y_s) \equiv 0')
+        lines = self.split(clauses, max_em=26.8)
+        self.assertEqual(len(lines), 2)
+        self.assertTrue(lines[0].endswith(','))
+        self.assertTrue(lines[1].startswith(r'\bar{\Phi}^*'))
+
+        # \big(...) inside \underbrace must not corrupt outer paren depth for subsequent + breaks.
+        pushpull = (r'\Phi_{\mathrm{eff}}(\mathbf{u}, \boldsymbol{\theta}_f) '
+                    r'= \Phi_1\!\left(\mathbf{u}-\tfrac{\Delta z}{2}\boldsymbol{\theta}_f\right) '
+                    r'+ \Phi_2\!\left(\mathbf{u}+\tfrac{\Delta z}{2}\boldsymbol{\theta}_f\right) '
+                    r'= \underbrace{\Phi_+(\mathbf{u})}_{\text{共模}} '
+                    r'\;-\; \underbrace{\Delta z\,\big(\boldsymbol{\theta}_f \cdot \nabla_{\mathbf{u}}\Phi_-(\mathbf{u})\big)}_{\text{线性}} '
+                    r'\;+\; \frac{(\Delta z)^2}{8}\sum_{i,j}\theta_{f,i}\theta_{f,j}\,\partial_{u_i u_j}^2 \Phi_+(\mathbf{u}) '
+                    r'\;+\; O\!\big((\Delta z\,\theta_f)^3\big)')
+        p_lines = self.split(pushpull, max_em=26.8)
+        self.assertEqual(len(p_lines), 3)
+        self.assertTrue(p_lines[1].startswith('='))
+        self.assertTrue(p_lines[2].startswith('+'))
+
+        # Never breaks inside \frac or \left(...\right).
+        nested = r'y = \frac{a_1 + a_2 + a_3 + a_4 + a_5 + a_6}{b_1 + b_2 + b_3} + \left(c_1 + c_2 + c_3 + c_4\right)'
+        n_lines = self.split(nested, max_em=14.0)
+        self.assertEqual(len(n_lines), 2)
+        self.assertTrue(n_lines[1].startswith(r'+ \left('))
+
+    def test_bookmark_regions_preserves_empty_left_cell_after_wps_relocation(self):
+        """WPS SaveAs moves HB_* inside cell 0's empty <w:p>; slicing must keep all 3 cells."""
+        from io import BytesIO
+        support = os.environ.get('HRS_WORD_SUPPORT')
+        if support:
+            libs = Path(support) / 'libs'
+            if libs.is_dir() and str(libs) not in sys.path:
+                sys.path.insert(0, str(libs))
+        try:
+            from docx import Document
+        except ImportError:
+            self.skipTest('python-docx not installed in host Python')
+        from hrs_bridge.ooxml import bookmark_regions, element, N
+        doc = Document()
+        body = doc._element.body
+        for child in list(body)[:-1]:
+            body.remove(child)
+        sect = body[-1]
+        sect.addprevious(element('w:bookmarkStart', id=1, name='HBD_test'))
+        tbl = doc.add_table(rows=1, cols=3)
+        c0_p = tbl.rows[0].cells[0].paragraphs[0]._p
+        c0_p.append(element('w:bookmarkStart', id=2, name='HB_test_0'))
+        tbl.rows[0].cells[1].paragraphs[0].add_run('x=1')
+        c2_p = tbl.rows[0].cells[2].paragraphs[0]._p
+        c2_p.append(element('w:r'))
+        c2_p[-1].append(element('w:t'))
+        c2_p[-1][-1].text = '（1）'
+        c2_p.append(element('w:bookmarkEnd', id=2))
+        sect.addprevious(element('w:bookmarkEnd', id=1))
+        buf = BytesIO()
+        doc.save(buf)
+        buf.seek(0)
+        regions = bookmark_regions(Document(buf), 'HBD_test')
+        self.assertEqual(len(regions['HB_test_0']), 1)
+        self.assertEqual(len(regions['HB_test_0'][0].xpath('./w:tr[1]/w:tc', namespaces=N)), 3)
+
+    def test_locate_reviews_binds_multiple_utf16_ranges_including_footnotes(self):
+        """Duplicate review markers in body and footnote definitions get distinct UTF-16 spans."""
+        from hrs_bridge.docx_import import _locate_reviews
+        marker = '【公式待确认，见源 Word】'
+        chunks = [
+            f'首段😀：{marker} 与第二个 {marker}',
+            '普通段落',
+            f'[^n1]: 脚注说明 {marker}',
+        ]
+        offsets, offset = [], 0
+        for source in chunks:
+            offsets.append(offset)
+            offset += len(source.encode('utf-16-le')) // 2 + 1
+        d1 = {'code': 'WORD_MATH_RETAINED_IN_SOURCE', 'review': True}
+        d2 = {'code': 'WORD_MATH_RETAINED_IN_SOURCE', 'review': True}
+        d3 = {'code': 'WORD_MATH_RETAINED_IN_SOURCE', 'review': True}
+        _locate_reviews(chunks, offsets, [(0, 1, [d1, d2]), (2, 3, [d3])])
+        joined = '\n'.join(chunks)
+        joined_u16 = joined.encode('utf-16-le')
+        for item in (d1, d2, d3):
+            sr = item['source_range']
+            extracted = joined_u16[sr['start'] * 2:sr['end'] * 2].decode('utf-16-le')
+            self.assertEqual(extracted, marker)
+        self.assertLess(d1['source_range']['start'], d2['source_range']['start'])
+        self.assertLess(d2['source_range']['start'], d3['source_range']['start'])
+
+
 if __name__=='__main__':unittest.main()

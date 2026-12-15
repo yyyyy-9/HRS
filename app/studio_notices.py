@@ -78,6 +78,7 @@ def read_word_import_notices(folder: Path | None) -> list[dict[str, Any]]:
             'block': block,
             'message': msg,
             'query': text[:80],
+            'source_range': item.get('source_range'),
             'source': 'word-import',
             **({'source_sha256': import_sha} if import_sha else {}),
         })

@@ -21,8 +21,20 @@ from PIL import Image
 
 from .browser import call
 from .math_adapter import INLINE_TEXT_FONT, MathAdapter, inline_unit_text
-from .ooxml import N, W, element, zero_indent, field, native_hasher, provenance_path, drawing_extents, number_name
+from .math_layout import split_display_math
+from .ooxml import (
+    N, W, element, zero_indent, set_jc, configure_borderless_table,
+    field, native_hasher, provenance_path, drawing_extents, number_name,
+)
 from .runtime import BridgeError, new_path, sha, source_contract_valid
+
+_TWIPS_PER_CM = 566.9291
+
+
+def _unwrap_outer_bold(text):
+    if text.startswith('**') and text.endswith('**') and len(text) > 4 and '**' not in text[2:-2]:
+        return text[2:-2].strip()
+    return text
 
 INLINE_FORMAT = {
     'strong': ('bold', True), 'em': ('italic', True), 'del': ('strike', True),
@@ -179,9 +191,7 @@ class Writer:
             texts = list(self.texts(b))
             if b['type'] == 'heading':
                 style = self.heading_style(b)
-                raw_title = b['text'].strip()
-                if raw_title.startswith('**') and raw_title.endswith('**') and len(raw_title) > 4 and '**' not in raw_title[2:-2]:
-                    raw_title = raw_title[2:-2].strip()
+                raw_title = _unwrap_outer_bold(b['text'].strip())
                 text = raw_title if style == 'Title' else self.heading_text(b, int(style.split()[-1]), raw_title)
                 self.heading_output[index] = (style, text)
                 texts.append(text)
@@ -669,7 +679,7 @@ class Writer:
             elif kind == 'hrsStyledList':
                 self.markdown(token['tokens'], level, token['style'])
             elif kind == 'list':
-                num = self.list_numbering(token.get('ordered', False), token.get('start') or 1, list_style)
+                num = self.list_numbering(token.get('ordered', False), token.get('start') or 1, list_style, level=level)
                 for item in token['items']:
                     if item.get('task'):
                         children = item.get('tokens') or []
@@ -698,33 +708,54 @@ class Writer:
                         if child['type'] not in ('text', 'paragraph'):
                             self.write_fallback(self.paragraph(), child.get('raw'))
                             continue
-                        p = self.paragraph()
+                        p = self.paragraph('Normal' if isinstance(self.current_parent, NoteBody) else 'List Paragraph')
                         self.inline(p, child.get('tokens', [{'type': 'text', 'text': child.get('text', '')}]))
                         pr = p._p.get_or_add_pPr()
                         number = element('w:numPr')
                         number.extend([element('w:ilvl', val=min(level, 8)), element('w:numId', val=num)])
                         pr.append(number)
-                        zero_indent(p._p)
-                        indent = pr.find(qn('w:ind'))
-                        indent.set(qn('w:left'), str((level + 1) * 420))
-                        indent.set(qn('w:hanging'), '210')
             else:
                 self.write_fallback(self.paragraph(), token.get('raw'))
 
-    def list_numbering(self, ordered, start, style=None):
-        # Project the five existing HRS display styles into Word numbering.
-        # The original Marked extension owns the source syntax and list parsing.
+    def list_numbering(self, ordered, start, style=None, level=0):
+        # Top-level ordinary Markdown lists unify to "1." / "2." (0 cm / 0 cm / space).
+        # Explicit <!-- hrs:list style=... --> directives and nested lists preserve
+        # their declared/source markers; nested level 1 uses 0.5 cm / 0.6 cm / space.
         styles = {'bullet':('bullet','•'), 'decimal':('decimal','%n.'),
                   'lower-alpha':('lowerLetter','%n.'), 'paren-decimal':('decimal','（%n）'),
                   'paren-lower-alpha':('lowerLetter','（%n）')}
         if style is not None and style not in styles: raise BridgeError('Unsupported HRS list display style')
-        fmt, label = styles[style] if style else (('decimal','%n.') if ordered else ('bullet','•'))
+        if style is not None:
+            fmt, label = styles[style]
+        elif level == 0:
+            fmt, label = ('decimal', '%n.')
+        else:
+            fmt, label = ('decimal', '%n.') if ordered else ('bullet', '•')
         abstract = element('w:abstractNum')
         abstract.append(element('w:multiLevelType', val='multilevel'))
-        for level in range(9):
-            lvl = element('w:lvl', ilvl=level)
-            lvl.extend([element('w:start', val=start), element('w:numFmt', val=fmt),
-                        element('w:lvlText', val=label.replace('%n','%'+str(level+1)))])
+        for ilvl in range(9):
+            lvl = element('w:lvl', ilvl=ilvl)
+            lvl.extend([
+                element('w:start', val=start),
+                element('w:numFmt', val=fmt),
+                element('w:suff', val='space'),
+                element('w:lvlText', val=label.replace('%n', '%' + str(ilvl + 1))),
+                element('w:lvlJc', val='left'),
+            ])
+            ppr = element('w:pPr')
+            if ilvl == 0:
+                ppr.append(element('w:ind', left=0, right=0, firstLine=0, hanging=0,
+                                   leftChars=0, rightChars=0, firstLineChars=0, hangingChars=0))
+            else:
+                # Level 1 => number 0.5 cm (283), text 0.6 cm (340), hanging 57.
+                num_pos = round(ilvl * 0.5 * _TWIPS_PER_CM)
+                text_pos = round((ilvl * 0.5 + 0.1) * _TWIPS_PER_CM)
+                ppr.append(element('w:ind', left=text_pos, hanging=text_pos - num_pos, right=0,
+                                   leftChars=0, rightChars=0, firstLineChars=0, hangingChars=0))
+            lvl.append(ppr)
+            rp = element('w:rPr')
+            rp.append(element('w:rFonts', ascii='Times New Roman', hAnsi='Times New Roman', eastAsia='宋体'))
+            lvl.append(rp)
             abstract.append(lvl)
         return self.add_numbering(abstract)
 
@@ -842,10 +873,7 @@ class Writer:
             if item_level < level:
                 return None
             if item_level == level:
-                raw = item.get('text', '').strip()
-                if raw.startswith('**') and raw.endswith('**') and len(raw) > 4 and '**' not in raw[2:-2]:
-                    raw = raw[2:-2].strip()
-                parsed, _ = self._heading_prefix(raw)
+                parsed, _ = self._heading_prefix(_unwrap_outer_bold(item.get('text', '').strip()))
                 return parsed['numbers'] if parsed else None
         return None
 
@@ -891,9 +919,7 @@ class Writer:
         self.heading_counts[level - 1] += 1
         self.heading_counts[level:] = [0] * (6 - level)
         self.source_heading_counts[level:] = [None] * (6 - level)
-        text = clean_text if clean_text is not None else block['text']
-        if text.startswith('**') and text.endswith('**') and len(text) > 4 and '**' not in text[2:-2]:
-            text = text[2:-2].strip()
+        text = _unwrap_outer_bold(clean_text if clean_text is not None else block['text'])
         prefix = '.'.join(map(str, self.heading_counts[:level])) + ' '
         parsed, expression = self._heading_prefix(text)
         matched = False
@@ -1065,10 +1091,7 @@ class Writer:
                     choice=d['align'][column] if column<len(d['align']) else None
                     if choice:
                         for p in cell.findall(qn('w:p')):
-                            props=p.get_or_add_pPr()
-                            for old in list(props):
-                                if old.tag==qn('w:jc'):props.remove(old)
-                            props.append(element('w:jc',val=choice))
+                            set_jc(p, choice)
                     column+=int(span.get(qn('w:val'))) if span is not None else 1
 
     def group(self, b):
@@ -1078,19 +1101,12 @@ class Writer:
         # Each logical image row has a separate caption row. A shared row
         # boundary aligns child captions even when the pictures differ in height.
         table = self.doc.add_table(rows=rows * 2, cols=cols)
-        table.autofit = False
-        pr = table._tbl.tblPr
-        for child in list(pr): pr.remove(child)
-        pr.extend([element('w:tblW', w=self.width, type='dxa'), element('w:jc', val='center'), element('w:tblLayout', type='fixed'), element('w:tblInd', w=0, type='dxa')])
-        borders = element('w:tblBorders')
-        for edge in ('top','left','bottom','right','insideH','insideV'): borders.append(element('w:'+edge, val='nil'))
-        pr.append(borders)
-        margins = element('w:tblCellMar')
-        for edge, value in [('top',65),('bottom',65),('left',85),('right',85)]: margins.append(element('w:'+edge, w=value, type='dxa'))
-        pr.append(margins)
         widths = [self.width // cols] * cols
         widths[-1] += self.width - sum(widths)
-        for col, width in zip(table._tbl.tblGrid, widths): col.set(qn('w:w'), str(width))
+        configure_borderless_table(
+            table, self.width, widths,
+            cell_margins=[('top', 65), ('bottom', 65), ('left', 85), ('right', 85)],
+        )
         for row_index in range(rows):
             image_row, caption_row = table.rows[row_index * 2:row_index * 2 + 2]
             # Keep each pair together when it fits, without chaining the whole
@@ -1131,14 +1147,33 @@ class Writer:
                 seen.add(style.style_id);before=style.paragraph_format.space_before;style=style.base_style
             if (before or 0)<gap:p.paragraph_format.space_before=gap
 
+    def equation_column_widths(self):
+        side = max(480, min(self.width // 6, 900 if self.max_equation_number >= 100 else 800))
+        return [side, self.width - 2 * side, side]
+
     def prepare_math(self):
         """Consume the existing page tokens; do not parse source formulas again."""
+        self.equation_lines = {}
         if not self.rt.pandoc:
             return
         notes = [self.model['footnotes'][key] for key in self.used_notes]
         requests = ((token['tex'],False) for token in word_tokens([self.model['tokens'],self.model['inline'],notes])
                     if token['type']=='hrsMath')
-        displays = ((block['latex'], True) for block in self.ir['blocks'] if block['type'] == 'equation')
+        displays = []
+        layouts = {}
+        max_em = max(14.0, self.equation_column_widths()[1] / 250.0)
+        for block in self.ir['blocks']:
+            if block['type'] != 'equation':
+                continue
+            displays.append((block['latex'], True))
+            if self.source_options['show_equation_numbers']:
+                tex = block['latex']
+                if tex not in layouts:
+                    layouts[tex] = split_display_math(tex, max_em=max_em)
+                lines = layouts[tex]
+                if len(lines) > 1:
+                    self.equation_lines[block['index']] = lines
+                    displays.extend((line, True) for line in lines)
         self.math = MathAdapter(self.rt).native_many(chain(requests, displays))
 
     def open_body_range(self, name):
@@ -1156,28 +1191,91 @@ class Writer:
     def range_nodes(begin, end):
         return list(takewhile(lambda node: node is not end, begin.itersiblings()))
 
+    def numbered_equation(self, b, key, left, right):
+        """Place a numbered display equation in a symmetric 3-column borderless table.
+
+        Keeping each <m:oMathPara> in its own centered paragraph inside the middle
+        cell preserves true display-math typography, breaks overlong formulas at
+        semantic boundaries, and vertically centers the right-aligned SEQ number.
+        """
+        widths = self.equation_column_widths()
+        table = self.doc.add_table(rows=1, cols=3)
+        configure_borderless_table(
+            table, self.width, widths,
+            cell_margins=[('top', 40), ('bottom', 40), ('left', 0), ('right', 0)],
+        )
+        row = table.rows[0]
+        row._tr.get_or_add_trPr().append(element('w:cantSplit'))
+        cells = row.cells
+        for cell, width in zip(cells, widths):
+            tc_pr = cell._tc.get_or_add_tcPr()
+            for old in list(tc_pr):
+                tc_pr.remove(old)
+            tc_pr.extend([element('w:tcW', w=width, type='dxa'), element('w:vAlign', val='center')])
+            for old in list(cell._tc.findall(qn('w:p'))):
+                cell._tc.remove(old)
+        # Empty symmetric left cell keeps short/medium equations centered on the page.
+        self.paragraph('公式', cells[0])
+        split_lines = self.equation_lines.get(b['index'])
+        if (split_lines and len(split_lines) > 1 and self.rt.pandoc
+                and all((ln, True) in self.math and self.math[(ln, True)].reason is None for ln in split_lines)):
+            tex_lines = split_lines
+        else:
+            tex_lines = [b['latex']]
+        for tex_line in tex_lines:
+            formula_p = self.paragraph('公式', cells[1])
+            set_jc(formula_p._p, 'center')
+            self.write_math(formula_p, tex_line, left + tex_line + right, display=True)
+        number_p = self.paragraph('公式', cells[2])
+        set_jc(number_p._p, 'right')
+        number_p.add_run('（')
+        self.mark_inline(number_p, number_name(key),
+                         lambda: field(number_p, ' SEQ 公式 \\* ARABIC ', self.output_numbers[key]))
+        number_p.add_run('）')
+
+    def separate_adjacent_table(self):
+        """Insert a minimal empty spacer paragraph so Word/WPS never merge adjacent tables."""
+        prev = self.section_end.getprevious()
+        while prev is not None and prev.tag in (qn('w:bookmarkStart'), qn('w:bookmarkEnd')):
+            prev = prev.getprevious()
+        if prev is None or prev.tag != qn('w:tbl'):
+            return
+        spacer = element('w:p')
+        ppr = element('w:pPr')
+        ppr.append(element('w:spacing', before=0, after=0, line=20, lineRule='exact'))
+        rpr = element('w:rPr')
+        rpr.append(element('w:sz', val=2))
+        ppr.append(rpr)
+        spacer.append(ppr)
+        self.section_end.addprevious(spacer)
+
     def write(self, output):
-        self.prepare_math()
-        self.initialize_numbering()
-        self.bind_heading_numbering()
         self.output_numbers = {}
         # Output sequence is a WPS profile concern, never a replacement HRS numbering rule.
         table_number = 0
+        self.max_equation_number = 0
         for b in self.ir['blocks']:
             if b['type'] == 'table':
                 table_number += 1
                 self.output_numbers[self.identity(b)] = table_number
             elif b['type'] in ('figure','mermaid','image-group','equation'):
                 self.output_numbers[self.identity(b)] = b['number']
+                if b['type'] == 'equation':
+                    self.max_equation_number = max(self.max_equation_number, b['number'])
+        self.prepare_math()
+        self.initialize_numbering()
+        self.bind_heading_numbering()
         scope_name='HBD_'+self.document_key
         scope = self.open_body_range(scope_name)
         regions = []
         previous_data_table=False
         for b in self.ir['blocks']:
             self.current_block = b
+            kind = b['type']
+            if kind == 'image-group' or (kind == 'equation' and self.source_options['show_equation_numbers']):
+                self.separate_adjacent_table()
             bookmark = 'HB_' + self.document_key + '_' + str(b['index'])
             begin = self.open_body_range(bookmark)
-            kind = b['type']
             if kind == 'heading':
                 style, heading_text = self.heading_output[b['index']]
                 p = self.paragraph(style)
@@ -1195,19 +1293,14 @@ class Writer:
                 p.add_run(b['body'].replace('\r\n','\n').replace('\r','\n'))
                 zero_indent(p._p)
             elif kind == 'equation':
-                p = self.paragraph('公式')
                 key=self.identity(b)
                 left, right = ('\\[', '\\]') if b['delimiter'] == 'bracket' else ('$$', '$$')
-                def write_equation():
-                    self.write_math(p, b['latex'], left + b['latex'] + right, display=True)
                 if self.source_options['show_equation_numbers']:
-                    from docx.enum.text import WD_TAB_ALIGNMENT
-                    p.paragraph_format.tab_stops.add_tab_stop(Twips(self.width),WD_TAB_ALIGNMENT.RIGHT)
-                    write_equation();p.add_run('\t（')
-                    self.mark_inline(p,number_name(key),lambda:field(p,' SEQ 公式 \\* ARABIC ',self.output_numbers[key]))
-                    p.add_run('）')
+                    self.numbered_equation(b, key, left, right)
                 else:
-                    self.mark_inline(p,number_name(key),write_equation)
+                    p = self.paragraph('公式')
+                    self.mark_inline(p,number_name(key),
+                                     lambda:self.write_math(p, b['latex'], left + b['latex'] + right, display=True))
             elif kind == 'table': self.data_table(b)
             elif kind == 'image-group': self.group(b)
             elif kind in ('figure','mermaid'):

@@ -24,8 +24,8 @@ FEATURES = {
     'desktop': ('Shared close/print adapter, offline core update/rollback and host integrity boundaries', 'desktop_contract desktop_node portable_contract native_picker release_contract'),
     'desktop_browser': ('Existing browser explicit exit still flushes the original draft and keeps failed closes open', 'maintenance_browser:MaintenanceExperience.test_browser_exit_flushes_latest_large_draft_and_refuses_failed_write'),
     'desktop_runtime': ('Explicit real Electron host save/close/failure/ownership/PDF/Word and final desktop payload', 'desktop_runtime'),
-    'files': ('Direct Markdown files, scoped object tail input, explicit asset recycle cleanup and output-folder actions', '''
-        markdown_file_contract markdown_file_browser
+    'files': ('Direct Markdown files, saved version comparison, scoped object tail input, explicit asset recycle cleanup and output-folder actions', '''
+        markdown_file_contract markdown_file_browser document_history_contract hrs29_features_browser
         block_commit_contract block_save_api_contract
         maintenance_contract:AssetCleanup
         maintenance_browser:MaintenanceExperience.test_asset_recycle_clear_requires_confirmation_and_preserves_live_assets
@@ -87,13 +87,13 @@ FEATURES = {
     'headings': ('Heading/profile rules, literal prefixes, TOC, section references', '''
         pf137_headings_browser pf139_profile_node pf139_profiles_browser
         rc2_output_contract heading_profile_browser'''),
-    'editor': ('Selection, inline edits, undo/redo, quote paragraphs and scroll following', '''
+    'editor': ('Selection, inline edits, undo/redo, history comparison, object navigation, quote paragraphs and scroll following', '''
         report_workspace_browser:ReportExperience.test_scoped_tail_object_allows_new_paragraphs_and_undo
         report_workspace_browser:ReportExperience.test_image_tail_enter_in_scoped_last_topic_and_whole_document
         report_workspace_browser:ReportExperience.test_topic_first_heading_keeps_source_typography
         pf1310_rc3_browser:ManualFeedback.test_04_nested_tasks_toggle_only_marker_and_support_undo_redo
         pf1310_rc3_browser:ManualFeedback.test_05_loose_tasks_keep_ordinary_markers_and_source
-        pf1310_rc3_node
+        pf1310_rc3_node document_history_contract hrs29_features_browser
         v062_editor_browser r5_feedback_browser preview_follow_browser pf1310_rc2_browser'''),
     'objects': ('Object selection, clipboard identity/assets and draft recovery', '''
         rc2_clipboard_contract pf1310_clipboard_browser pf1310_rc2_browser word_clipboard_contract word_clipboard_browser

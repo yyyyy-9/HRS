@@ -1,6 +1,6 @@
 {
   "catalog_format": "hrs-module-catalog-v1",
-  "app_baseline": "2.8.0 R1",
+  "app_baseline": "2.9.0 R2",
   "scope": "source tree only; no external report files are opened",
   "caveat": "This is an interface index, not a Python import dependency graph or a DOCX compiler.",
   "items": [
@@ -171,6 +171,54 @@
       "word_pipeline_role": "never-source-of-truth",
       "bytes": 6937,
       "sha256": "a0688a649024ad96f36dc4c778db122257ace9344658335bfff6b84dff728cb9",
+      "review_flags": []
+    },
+    {
+      "id": "object_navigation",
+      "path": "web/object_navigation.js",
+      "layer": "source-ui",
+      "responsibility": "Filtered figure, table and display equation navigation",
+      "entrypoints": [
+        "attach"
+      ],
+      "input": "current catalog and topic",
+      "output": "navigate to source range",
+      "side_effects": "DOM only",
+      "word_pipeline_role": "never-source-of-truth",
+      "bytes": 4196,
+      "sha256": "d7727447f68e177ffe0cbc7623707cfbd892462ecedd0e255a184df8e55b4bad",
+      "review_flags": []
+    },
+    {
+      "id": "document_history_ui",
+      "path": "web/document_history.js",
+      "layer": "source-ui",
+      "responsibility": "Disk change indicator and saved version comparison",
+      "entrypoints": [
+        "attach"
+      ],
+      "input": "active document and revision",
+      "output": "explicit reload or undoable source edit",
+      "side_effects": "DOM and editor commands",
+      "word_pipeline_role": "never-source-of-truth",
+      "bytes": 5686,
+      "sha256": "947a2e6b306adac79eb218637a9d6754b88837e94583d1be3f58a4896e9bd97b",
+      "review_flags": []
+    },
+    {
+      "id": "document_history",
+      "path": "document_history.py",
+      "layer": "project-read",
+      "responsibility": "Bounded read-only comparisons of selected document versions",
+      "entrypoints": [
+        "inspect_document"
+      ],
+      "input": "document ID, version, current source",
+      "output": "digest or line changes",
+      "side_effects": "reads project and backups",
+      "word_pipeline_role": "never-source-of-truth",
+      "bytes": 4037,
+      "sha256": "768adb0374a037380b17f046153d88ae4aef3cb205afc0131772dca7d650b77e",
       "review_flags": []
     },
     {
@@ -719,8 +767,8 @@
       "output": "backup path and committed report",
       "side_effects": "writes original only inside explicit commit",
       "word_pipeline_role": "primary",
-      "bytes": 3705,
-      "sha256": "01d26e9de784c61f3429ba0781f33b958144ecacab0a33905d5828078be66ebd",
+      "bytes": 5070,
+      "sha256": "17af28209cc26831f676554c163ab95df2df62b5ec1a544fbf4fb27a85e9037d",
       "review_flags": []
     },
     {
@@ -798,8 +846,8 @@
       "output": "JSON receipts, validated assets/ snippets or hrs_bridge subprocess result",
       "side_effects": "writes only explicit new project, project assets or skill export directory; never mutates report.md",
       "word_pipeline_role": "delegates",
-      "bytes": 30965,
-      "sha256": "2fcf311b08425da5cfbe183d6c0e673c793a6fd4223aa9c52813a5877a5d4d0d",
+      "bytes": 31099,
+      "sha256": "c1d7c717163b4e42cdd1e87408bfe23c94c1ca91aa2d564e033a668fe5371163",
       "review_flags": []
     },
     {
@@ -1068,8 +1116,8 @@
       "output": "filtered unacknowledged Word notice list",
       "side_effects": "read-only",
       "word_pipeline_role": "delegates",
-      "bytes": 4169,
-      "sha256": "54050cd0568ee26a213b166fabed17921bf9e41520ce86004e4062bb0ca378b6",
+      "bytes": 4223,
+      "sha256": "0c3777404a1f26955b88aff4a482958e2152c620a210d154b90911ad8f2693fb",
       "review_flags": []
     },
     {
@@ -1226,8 +1274,8 @@
       "output": "JSON API / binary resources",
       "side_effects": "reads/writes projects and drafts",
       "word_pipeline_role": "do-not-import",
-      "bytes": 58939,
-      "sha256": "05839517c4a6850b2ec69029c319d707ed43d5132267114b3fac510fbb23ad0e",
+      "bytes": 59093,
+      "sha256": "5de0f89c2a26f2ef856f3d8ba673108700ae39faa311b5a31bd1f33159243cc9",
       "review_flags": []
     },
     {
@@ -1509,8 +1557,8 @@
       "output": "visual preview and UI events",
       "side_effects": "modifies editor state via explicit action",
       "word_pipeline_role": "never-source-of-truth",
-      "bytes": 72707,
-      "sha256": "f51899ab35d456d43c37854dbb7674a7f560b2641ffc0a107a5b9ac99886232d",
+      "bytes": 73409,
+      "sha256": "b6b9c23604aed0b6a07d47831370526706c1106e62b51c2d676f82e76e2b9f07",
       "review_flags": []
     },
     {
@@ -1605,8 +1653,8 @@
       "output": "synchronized editor selection or single-block Markdown update",
       "side_effects": "DOM and explicit source edit",
       "word_pipeline_role": "never-source-of-truth",
-      "bytes": 28346,
-      "sha256": "7f438c17c030d4139e3b30c72b65daff66d3d4e0d1c2fc3cc975e9b3705d6257",
+      "bytes": 28583,
+      "sha256": "57e031b3d984836f0a988f62b1b198575e05b82e931308a3f98b7beb1beeb238",
       "review_flags": []
     },
     {
@@ -1642,8 +1690,8 @@
       "output": "interactive problem list and quick-fix source transactions",
       "side_effects": "DOM and explicit quick-fix/ack requests",
       "word_pipeline_role": "never-source-of-truth",
-      "bytes": 12905,
-      "sha256": "f89e030ead1a712a9d84ac65e6372d0ea2b3aa7f1cb8df658fb130e7affe3780",
+      "bytes": 13275,
+      "sha256": "66fed5ff4bdd9f4645b0e6aeddf2070fc1a774638e747320003d515e753ed7ba",
       "review_flags": []
     },
     {
@@ -1677,8 +1725,8 @@
       "output": "synchronized editor session, saved revision or switched workspace",
       "side_effects": "explicit local API calls and UI leases",
       "word_pipeline_role": "never-source-of-truth",
-      "bytes": 40616,
-      "sha256": "01c959744cf744009ad80666f79179e5833362d27e9ccecbfe7d0ca223167831",
+      "bytes": 41098,
+      "sha256": "1d0cc97d3e79b8db5c0107bab60a71cafb66a866d89c86d81f08d6a5442c6b2a",
       "review_flags": []
     },
     {
@@ -1731,8 +1779,8 @@
       "output": "transient matches and one explicit source transaction",
       "side_effects": "replacement delegates to editor history; no disk writes",
       "word_pipeline_role": "display-only",
-      "bytes": 10873,
-      "sha256": "a2296995e0d4c582b711dbf278024a6032be048220c8a10d6eca267df8b87216",
+      "bytes": 11176,
+      "sha256": "370cea4c2288f8f6f46b9f25c82d28deb12d2809d8ba02f828d586536788a84e",
       "review_flags": []
     },
     {
@@ -2221,8 +2269,8 @@
       "output": "CSS layout",
       "side_effects": "CSS only",
       "word_pipeline_role": "not-semantic",
-      "bytes": 68342,
-      "sha256": "67d5111c8d3513b14f54e2c7cf4d722939b4af712930cd6729e4d84bc31e3f84",
+      "bytes": 70529,
+      "sha256": "97001f7bf05de73c78881e6601c455a927fe1c2eed1631965d31c594735d6b4a",
       "review_flags": []
     },
     {

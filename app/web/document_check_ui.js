@@ -4,6 +4,11 @@
 
 function resolveWordNoticeTarget(md,notice){
  const text=md||'';
+ const exact=notice.source_range;
+ if(exact&&Number.isInteger(exact.start)&&Number.isInteger(exact.end)&&exact.start>=0&&exact.end<=text.length&&
+    exact.start<exact.end&&text.slice(exact.start,exact.end)===exact.text){
+  return {line:text.slice(0,exact.start).split('\n').length,range:{start:exact.start,end:exact.end}};
+ }
  if(notice.footnote){
   const marker=`[^${notice.footnote}]:`,idx=text.indexOf(marker)>=0?text.indexOf(marker):text.indexOf(`[^${notice.footnote}]`);
   if(idx>=0)return {line:text.slice(0,idx).split('\n').length,range:{start:idx,end:idx+marker.length}};
@@ -20,7 +25,7 @@ function resolveWordNoticeTarget(md,notice){
  for(const raw of candidates){
   const q=String(raw||'').trim();if(!q)continue;
   const idx=text.indexOf(q);
-  if(idx>=0)return {line:text.slice(0,idx).split('\n').length,range:{start:idx,end:idx+q.length}};
+  if(idx>=0&&text.indexOf(q,idx+1)<0)return {line:text.slice(0,idx).split('\n').length,range:{start:idx,end:idx+q.length}};
  }
  return {line:null,range:{start:0,end:0}};
 }
@@ -147,7 +152,7 @@ function create(ctx){
   $('btn-ack-word-notices').hidden=!(wordNotices.length&&state.documentId!=='new'&&!state.markdownFile&&state.projectPath);
   for(const notice of wordNotices){
    const fromEarlierSource=Boolean(notice.source_sha256&&notice.source_sha256!==sourceSha256);
-   const queryResolved=fromEarlierSource&&notice.source==='word-import'?resolveWordNoticeTarget(state.md,{...notice,line:null}):null;
+   const queryResolved=fromEarlierSource&&notice.source==='word-import'?resolveWordNoticeTarget(state.md,{...notice,line:null,source_range:null}):null;
    const resolved=fromEarlierSource?(queryResolved?.line?queryResolved:null):resolveWordNoticeTarget(state.md,notice);
    const badgeText=notice.source==='word-export'?(fromEarlierSource?'上次 Word 导出':'Word导出'):(fromEarlierSource?'上次 Word 导入':'Word导入');
    const locText=fromEarlierSource?(notice.source==='word-export'?'导出快照':(resolved?.line?`导入快照 · 第 ${resolved.line} 行`:'导入快照')):resolved.line?`第 ${resolved.line} 行`:(notice.block||'全篇');

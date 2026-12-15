@@ -117,6 +117,14 @@ class DisplayEquation:
     number: str | None
     anchors: tuple[str,...]
     number_label: str
+    extra_segments: tuple[dict,...] = ()
+
+
+def equation_tex(reader, equation):
+    parts = [reader.tex(equation.segment['object_id'])]
+    for seg in equation.extra_segments:
+        parts.append(reader.tex(seg['object_id']))
+    return '\n'.join(parts)
 
 
 def mathtype_number_suffix(reader,segments):
@@ -149,75 +157,251 @@ def mathtype_number_suffix(reader,segments):
     return EQUATION_NUMBER.fullmatch(''.join(visible).strip())
 
 
-def display_equation(reader,block):
-    """Recognize a standalone equation from Word layout and explicit fields."""
-    if (block['kind']!='paragraph' or block.get('hyperlinks')
-            or block.get('outline_level_raw') in range(6)
-            or block.get('numbering_effective',{}).get('num_id') not in (None,'0')):
-        return None
-    segments=block['segments']
-    math=[(i,s) for i,s in enumerate(segments) if s['kind'] in MATH_SEGMENTS]
-    if len(math)!=1:return None
-    position,segment=math[0]
-    before=[];after=[];anchors={}
-    closing={s['bookmark_id']:i for i,s in enumerate(segments) if s['kind']=='bookmarkEnd'}
-    has_field=False;has_tab=False
-    for i,s in enumerate(segments):
-        kind=s['kind']
-        if kind=='bookmarkStart':anchors[s['bookmark_id']]=(i,s['name'])
-        elif kind=='bookmarkEnd':continue
-        elif kind=='field_evidence':
-            if i<position:return None
-            has_field=True
-        elif kind=='text':(before if i<position else after).append(s['text'])
-        elif kind=='tab':
-            if i>position:has_tab=True
-        elif i!=position:return None
-    if ''.join(before).strip():return None
-    enclosing=[name for ident,(start,name) in anchors.items() if start<position<closing.get(ident,-1) and name]
-    suffix=''.join(after).strip()
-    number=None
+def _is_plain_equation_para(p):
+    return not (
+        p.get('hyperlinks')
+        or p.get('outline_level_raw') in range(6)
+        or p.get('numbering_effective', {}).get('num_id') not in (None, '0')
+    )
+
+
+def _is_empty_equation_para(p):
+    if not _is_plain_equation_para(p):
+        return False
+    return all(
+        s['kind'] in ('bookmarkStart', 'bookmarkEnd', 'tab')
+        or (s['kind'] == 'text' and not s['text'].strip())
+        for s in p.get('segments', ())
+    )
+
+
+def _math_bookmarks(reader, segment, position, anchors, closing):
+    """Collect enclosing bookmarks and bookmarks WPS relocated inside native OMML."""
+    found = [
+        name for ident, (start, name) in anchors.items()
+        if start < position < closing.get(ident, -1) and name
+    ]
+    if segment['kind'] != 'legacy_equation':
+        native = reader.object_xml(segment['object_id'])
+        inner_ends = {n.get(qn('w:id')) for n in native.iter(qn('w:bookmarkEnd'))}
+        found.extend(
+            n.get(qn('w:name')) for n in native.iter(qn('w:bookmarkStart'))
+            if (n.get(qn('w:id')) in inner_ends or closing.get(n.get(qn('w:id')), -1) > position)
+            and n.get(qn('w:name'))
+        )
+        found.extend(
+            name for ident, (start, name) in anchors.items()
+            if start < position and ident in inner_ends and name
+        )
+    return found
+
+
+def _parse_equation_number(reader, p_el, tail_segments, suffix, *,
+                           has_field, is_legacy, require_tab=False, has_tab=False):
+    """Parse an equation number (SEQ field, MathType field, or plain `(N)`)."""
     if has_field:
-        if block.get('container_id') is not None:return None
-        from wps_pipeline.native_output import SEQ_FIELD,field_views,number_bookmarks
-        p=reader.body[block['source_locator']['body_child_index']]
-        views=field_views(p)
-        if len(views)==1 and EQUATION_FIELD.match(views[0]['instruction']):
-            view=views[0];cache=view['cache'].strip()
-            if not SEQ_FIELD.fullmatch(view['instruction']) or not re.fullmatch(r'[0-9]+',cache):return None
-            # In a complex field the cache also appears as text in the scan.
-            expected='[（(][ \t]*'+(re.escape(cache) if view['simple'] is None else '')+'[ \t]*[)）]'
-            if suffix and not re.fullmatch(expected,suffix) and (view['simple'] is not None or suffix!=cache):
+        if p_el is None:
+            return None
+        from wps_pipeline.native_output import SEQ_FIELD, field_views, number_bookmarks
+        views = field_views(p_el)
+        if len(views) == 1 and EQUATION_FIELD.match(views[0]['instruction']):
+            view = views[0]
+            cache = view['cache'].strip()
+            if not SEQ_FIELD.fullmatch(view['instruction']) or not re.fullmatch(r'[0-9]+', cache):
                 return None
-            number=cache
-        elif has_tab and segment['kind']=='legacy_equation':
-            label=mathtype_number_suffix(reader,segments[position+1:])
-            if label is None:return None
-            number=label[1];suffix=label[0]
-        else:return None
-        # MathType may bookmark the digits or the entire parenthesized label.
-        for label in {number,suffix}:
-            enclosing.extend(name for name in number_bookmarks(p,label) if name and label)
-    elif suffix:
-        label=EQUATION_NUMBER.fullmatch(suffix)
-        if not label or not has_tab:return None
-        number=label[1]
-    if segment['kind']=='math_inline' and not number and (block.get('style_name') or '').casefold()!='公式':
+            # In a complex field the cache also appears as text in the scan.
+            expected = '[（(][ \t]*' + (re.escape(cache) if view['simple'] is None else '') + '[ \t]*[)）]'
+            if suffix and not re.fullmatch(expected, suffix) and (view['simple'] is not None or suffix != cache):
+                return None
+            number = cache
+        elif is_legacy and (not require_tab or has_tab):
+            label = mathtype_number_suffix(reader, tail_segments)
+            if label is None:
+                return None
+            number, suffix = label[1], label[0]
+        else:
+            return None
+        bookmarks = [
+            name for label_text in {number, suffix} if label_text
+            for name in number_bookmarks(p_el, label_text) if name
+        ]
+        return number, suffix, bookmarks
+    if not suffix:
         return None
-    if segment['kind']=='legacy_equation' and not number:
+    label = EQUATION_NUMBER.fullmatch(suffix)
+    if not label or (require_tab and not has_tab):
+        return None
+    number = label[1]
+    bookmarks = []
+    if p_el is not None:
+        from wps_pipeline.native_output import number_bookmarks
+        bookmarks = [
+            name for label_text in {number, suffix} if label_text
+            for name in number_bookmarks(p_el, label_text) if name
+        ]
+    return number, suffix, bookmarks
+
+
+def _table_has_visible_borders(tbl):
+    tbl_pr = tbl.find('w:tblPr', N)
+    tbl_borders = tbl_pr.find('w:tblBorders', N) if tbl_pr is not None else None
+    seen_nil = False
+    containers = ([tbl_borders] if tbl_borders is not None else []) + tbl.findall('.//w:tcPr/w:tcBorders', N)
+    for container in containers:
+        for edge in container:
+            val = (edge.get(qn('w:val')) or '').casefold()
+            if val in ('nil', 'none'):
+                seen_nil = True
+            elif val:
+                return True
+    if tbl_borders is None and not seen_nil:
+        tbl_style = tbl_pr.find('w:tblStyle', N) if tbl_pr is not None else None
+        sid = (tbl_style.get(qn('w:val')) or '').casefold() if tbl_style is not None else ''
+        return bool(sid and sid not in ('tablenormal', 'normaltable'))
+    return False
+
+
+def _display_equation_table(reader, block):
+    """Recognize a 1-row borderless 2/3-column numbered equation layout table."""
+    cols = block.get('columns')
+    body_index = block.get('source_locator', {}).get('body_child_index')
+    if (block.get('rows') != 1 or cols not in (2, 3) or block.get('container_id') is not None
+            or len(block.get('cells', ())) != cols
+            or body_index is None or not 0 <= body_index < len(reader.body)):
+        return None
+    tbl = reader.body[body_index]
+    rows = tbl.findall('w:tr', N) if tbl.tag == qn('w:tbl') else ()
+    if len(rows) != 1 or _table_has_visible_borders(tbl):
+        return None
+    tcs = rows[0].findall('w:tc', N)
+    cells = sorted((reader.facts[cid] for cid in block['cells']), key=lambda c: c['col'])
+    if (len(tcs) != cols or [c['col'] for c in cells] != list(range(cols))
+            or any(c.get('col_span', 1) != 1 or c.get('v_merge_raw') is not None for c in cells)
+            or any(reader.facts[pid]['kind'] != 'paragraph' for c in cells for pid in c.get('children', ()))):
+        return None
+    if cols == 3 and not all(_is_empty_equation_para(reader.facts[pid]) for pid in cells[0].get('children', ())):
+        return None
+
+    math_paras = [reader.facts[pid] for pid in cells[-2].get('children', ())
+                  if not _is_empty_equation_para(reader.facts[pid])]
+    if not math_paras:
+        return None
+    segments, enclosing = [], []
+    for mp in math_paras:
+        if not _is_plain_equation_para(mp):
+            return None
+        m_segs = mp.get('segments', ())
+        hits = [(i, s) for i, s in enumerate(m_segs) if s['kind'] in MATH_SEGMENTS]
+        if len(hits) != 1:
+            return None
+        m_pos, seg = hits[0]
+        m_anchors = {}
+        m_closing = {s['bookmark_id']: i for i, s in enumerate(m_segs) if s['kind'] == 'bookmarkEnd'}
+        for i, s in enumerate(m_segs):
+            k = s['kind']
+            if k == 'bookmarkStart':
+                m_anchors[s['bookmark_id']] = (i, s['name'])
+            elif k in ('bookmarkEnd', 'tab') or i == m_pos or (k == 'text' and not s['text'].strip()):
+                continue
+            else:
+                return None
+        enclosing.extend(_math_bookmarks(reader, seg, m_pos, m_anchors, m_closing))
+        segments.append(seg)
+
+    num_children = [reader.facts[pid] for pid in cells[-1].get('children', ())]
+    num_nonempty = [(idx, p) for idx, p in enumerate(num_children) if not _is_empty_equation_para(p)]
+    if len(num_nonempty) != 1:
+        return None
+    num_idx, np = num_nonempty[0]
+    tc_ps = tcs[-1].findall('w:p', N)
+    if not _is_plain_equation_para(np) or num_idx >= len(tc_ps):
+        return None
+    n_segs = np.get('segments', ())
+    has_field, texts, n_anchors = False, [], {}
+    n_closing = {s['bookmark_id']: i for i, s in enumerate(n_segs) if s['kind'] == 'bookmarkEnd'}
+    for i, s in enumerate(n_segs):
+        k = s['kind']
+        if k == 'bookmarkStart':
+            n_anchors[s['bookmark_id']] = (i, s['name'])
+        elif k in ('bookmarkEnd', 'tab'):
+            continue
+        elif k == 'field_evidence':
+            has_field = True
+        elif k == 'text':
+            texts.append(s['text'])
+        else:
+            return None
+    parsed = _parse_equation_number(
+        reader, tc_ps[num_idx], n_segs, ''.join(texts).strip(),
+        has_field=has_field, is_legacy=(segments[0]['kind'] == 'legacy_equation'),
+    )
+    if parsed is None:
+        return None
+    number, suffix, num_marks = parsed
+    enclosing.extend(num_marks)
+    enclosing.extend(name for ident, (start, name) in n_anchors.items()
+                     if name and n_closing.get(ident, -1) > start)
+    return DisplayEquation(segments[0], number, tuple(dict.fromkeys(enclosing)), suffix, tuple(segments[1:]))
+
+
+def display_equation(reader, block):
+    """Recognize a standalone equation from Word layout and explicit fields."""
+    if block['kind'] == 'table':
+        return _display_equation_table(reader, block)
+    if block['kind'] != 'paragraph' or not _is_plain_equation_para(block):
+        return None
+    segments = block['segments']
+    math = [(i, s) for i, s in enumerate(segments) if s['kind'] in MATH_SEGMENTS]
+    if len(math) != 1:
+        return None
+    position, segment = math[0]
+    before, after, anchors = [], [], {}
+    closing = {s['bookmark_id']: i for i, s in enumerate(segments) if s['kind'] == 'bookmarkEnd'}
+    has_field = has_tab = False
+    for i, s in enumerate(segments):
+        kind = s['kind']
+        if kind == 'bookmarkStart':
+            anchors[s['bookmark_id']] = (i, s['name'])
+        elif kind == 'bookmarkEnd':
+            continue
+        elif kind == 'field_evidence':
+            if i < position:
+                return None
+            has_field = True
+        elif kind == 'text':
+            (before if i < position else after).append(s['text'])
+        elif kind == 'tab':
+            if i > position:
+                has_tab = True
+        elif i != position:
+            return None
+    if ''.join(before).strip():
+        return None
+    enclosing = _math_bookmarks(reader, segment, position, anchors, closing)
+    suffix = ''.join(after).strip()
+    number = None
+    if has_field or suffix:
+        if has_field and block.get('container_id') is not None:
+            return None
+        p_el = reader.body[block['source_locator']['body_child_index']] if has_field else None
+        parsed = _parse_equation_number(
+            reader, p_el, segments[position + 1:], suffix,
+            has_field=has_field, is_legacy=(segment['kind'] == 'legacy_equation'),
+            require_tab=True, has_tab=has_tab,
+        )
+        if parsed is None:
+            return None
+        number, suffix, num_marks = parsed
+        enclosing.extend(num_marks)
+    if segment['kind'] == 'math_inline' and not number and (block.get('style_name') or '').casefold() != '公式':
+        return None
+    if segment['kind'] == 'legacy_equation' and not number:
         try:
-            if reader.legacy(segment['object_id']).inline is True:return None
-        except BridgeError:return None
-    if segment['kind']!='legacy_equation':
-        # WPS may move a bookmark from around the formula into its first and
-        # last slots on Save As. Preserve its target at the enclosing equation.
-        native=reader.object_xml(segment['object_id'])
-        inner_ends={n.get(qn('w:id')) for n in native.iter(qn('w:bookmarkEnd'))}
-        enclosing.extend(n.get(qn('w:name')) for n in native.iter(qn('w:bookmarkStart'))
-                         if (n.get(qn('w:id')) in inner_ends or closing.get(n.get(qn('w:id')),-1)>position)
-                         and n.get(qn('w:name')))
-        enclosing.extend(name for ident,(start,name) in anchors.items() if start<position and ident in inner_ends and name)
-    return DisplayEquation(segment,number,tuple(dict.fromkeys(enclosing)),suffix)
+            if reader.legacy(segment['object_id']).inline is True:
+                return None
+        except BridgeError:
+            return None
+    return DisplayEquation(segment, number, tuple(dict.fromkeys(enclosing)), suffix)
 
 
 class NativeReader:
@@ -918,10 +1102,15 @@ def restore_provenance(rt, path, meta, work, staged):
             data['caption']=reader.caption(caption,'图')
             serializers.append({'type':'image-group','data':data});result.append(('serialize',len(serializers)-1))
         elif kind=='equation':
-            equation=display_equation(reader,paragraphs[0]) if len(paragraphs)==1 and not tables else None
+            if len(paragraphs)==1 and not tables:
+                equation=display_equation(reader,paragraphs[0])
+            elif len(tables)==1 and not paragraphs:
+                equation=display_equation(reader,tables[0])
+            else:
+                equation=None
             if equation is None:
                 raise BridgeError('Edited block equation requires one native equation without discarded prose')
-            serializers.append({'type':'equation','tex':reader.tex(equation.segment['object_id']),'id':original.get('id'),
+            serializers.append({'type':'equation','tex':equation_tex(reader, equation),'id':original.get('id'),
                                 'delimiter':original.get('delimiter','dollar')})
             result.append(('serialize',len(serializers)-1))
         elif kind=='heading':
@@ -1166,6 +1355,32 @@ def serialize_import_objects(reader, chunks, pending):
         for (index,_),source in zip(batch,sources):chunks[index]=source
 
 
+_REVIEW_MARKERS = {
+    'WORD_MATH_RETAINED_IN_SOURCE': '【公式待确认，见源 Word】',
+    'WORD_IMAGE_RETAINED_IN_SOURCE': '图片待确认，见源 Word',
+    'WORD_INLINE_OBJECT_RETAINED_IN_SOURCE': '对象待确认，见源 Word】',
+}
+
+
+def _locate_reviews(chunks, offsets, groups):
+    """Bind review markers within the emitting block, after deferred serialization."""
+    for first, stop, issues in groups:
+        if first == stop:
+            continue
+        text = '\n'.join(chunks[first:stop])
+        for code, marker in _REVIEW_MARKERS.items():
+            targets = [item for item in issues if item['code'] == code]
+            if not targets or text.count(marker) != len(targets):
+                continue
+            cursor, units = 0, offsets[first]
+            for item in targets:
+                pos = text.index(marker, cursor)
+                start = units + len(text[cursor:pos].encode('utf-16-le')) // 2
+                units = start + len(marker.encode('utf-16-le')) // 2
+                item['source_range'] = {'start':start, 'end':units, 'text':marker}
+                cursor = pos + len(marker)
+
+
 def import_external(rt,path,work,staged,structure_map=None,editable=False,*,source_sha256=None):
     from .recognition import analyze,load_decisions
     from . import editable_import as ordinary
@@ -1203,7 +1418,7 @@ def import_external(rt,path,work,staged,structure_map=None,editable=False,*,sour
         equation=display_equation(reader,b)
         if equation is None:continue
         bid=b['block_id']
-        try:tex=reader.tex(equation.segment['object_id'])
+        try:tex=equation_tex(reader, equation)
         except (BridgeError,ValueError,RuntimeError,OSError) as error:
             if not editable:raise
             unavailable[bid]=(equation,error)
@@ -1218,7 +1433,7 @@ def import_external(rt,path,work,staged,structure_map=None,editable=False,*,sour
         for r in recognition['roles']
         if r.get('role')=='equation_description' and r.get('relates_to') in equation_targets
     }
-    resolved_eq_reviews=set()
+    resolved_reviews=set()
     for idx,b in enumerate(reader.top):
         r=roles.get(b['block_id'])
         if not r or r.get('role')!='equation_description':
@@ -1236,7 +1451,7 @@ def import_external(rt,path,work,staged,structure_map=None,editable=False,*,sour
                 claimed_equations.add(eq_bid)
                 if r.get('status')=='review' and set(r.get('evidence',()))<={'caption_prefix_pending_object_pair','ambiguous_object_pair'}:
                     r['status']='auto_rule'
-                    resolved_eq_reviews.add(b['block_id'])
+                    resolved_reviews.add(b['block_id'])
             else:
                 eq_bid=None
         if eq_bid in equation_targets:
@@ -1244,12 +1459,10 @@ def import_external(rt,path,work,staged,structure_map=None,editable=False,*,sour
             for s in b.get('segments',[]):
                 if s['kind']=='bookmarkStart' and s.get('name') and bookmark_counts[s['name']]==1:
                     equation_anchors.append((s['name'],eq_target))
-    if resolved_eq_reviews:
-        recognition['review']=[it for it in recognition['review'] if it.get('block') not in resolved_eq_reviews]
     targets=reader.map_hyperlink_targets(recognition,decisions)
     for name,target in equation_anchors:
         reader.identities[name]=target;reader.link_targets[name]=target
-    chunks=[];style_fragments=[];image_layouts=[];pending=[]
+    chunks=[];style_fragments=[];image_layouts=[];pending=[];review_groups=[]
     def heading(text, style, level, prefix=''):
         projection='heading-list' if level>6 else 'heading'
         ident=reader.link_heading_ids.get(b['block_id'])
@@ -1285,6 +1498,7 @@ def import_external(rt,path,work,staged,structure_map=None,editable=False,*,sour
         if bid in skip:continue
         reader.current_block=bid
         pending_start=len(reader.detached)
+        first_chunk, first_notice = len(chunks), len(reader.diagnostics)
         try:
             if bid in unavailable:
                 equation,error=unavailable[bid]
@@ -1375,6 +1589,15 @@ def import_external(rt,path,work,staged,structure_map=None,editable=False,*,sour
                     code_body = code_body[:-1]
                 ticks = '`' * max(3, max((len(m.group(0)) for m in re.finditer(r'`+', code_body)), default=0) + 1)
                 chunks.append(f'{ticks}\n{code_body}\n{ticks}\n')
+                # Only the tentative heading of a successfully emitted code
+                # paragraph is resolved. Independent diagnostics still apply.
+                for k in range(i, j):
+                    code_id = top[k]['block_id']
+                    decision = roles[code_id]
+                    if (decision.get('status') == 'review' and decision.get('role') == 'heading'
+                            and decision.get('evidence') == ['short_standalone_text_without_sufficient_heading_evidence']):
+                        decision.update(role='body', level=None, status='auto_rule', evidence=['explicit_code_style'])
+                        resolved_reviews.add(code_id)
                 continue
             resolved=roles[b['block_id']]
             is_heading_role = resolved['role']=='document_title' or (resolved['role']=='heading' and resolved['status']!='review' and 0<=resolved.get('level',1)-1<=5)
@@ -1442,24 +1665,34 @@ def import_external(rt,path,work,staged,structure_map=None,editable=False,*,sour
                 chunks.append(reader.paragraph(reader.facts[captions[bid]['block']])+'\n')
         finally:
             chunks.extend(reader.detached);reader.detached.clear()
+            if len(reader.diagnostics) > first_notice:
+                review_groups.append((first_chunk, len(chunks), reader.diagnostics[first_notice:]))
+    note_chunk, note_notice = len(chunks), len(reader.diagnostics)
     if reader.notes:chunks.extend(reader.notes.definitions(reader))
     chunks.extend(reader.detached)
+    if len(reader.diagnostics) > note_notice:
+        review_groups.append((note_chunk, len(chunks), reader.diagnostics[note_notice:]))
     serialize_import_objects(reader,chunks,pending)
     candidate='\n'.join(chunks).encode('utf8')
+    offsets=[];offset=0
+    for source in chunks:
+        offsets.append(offset);offset+=len(source.encode('utf-16-le'))//2+1
+    _locate_reviews(chunks,offsets,review_groups)
     source_sha256=source_sha256 or reader.scan['source_sha256']
     origin={'schema':'hrs-word-origin-v1','markdown_sha256':sha(candidate),'word_styles':[],'image_layouts':image_layouts,'source_docx_sha256':source_sha256}
     if source_sha256!=reader.scan['source_sha256']:recognition['scan_sha256']=reader.scan['source_sha256']
     recognition['source_sha256']=source_sha256
+    if resolved_reviews:
+        recognition['review']=[it for it in recognition['review'] if it.get('block') not in resolved_reviews]
     recognition['review'].extend(reader.link_review.values())
     if editable:
-        recognition['review'].extend({'block':d.get('block'),'text':d['message'],'role':'import_difference','evidence':[d['code']]} for d in reader.diagnostics if d.get('review'))
+        recognition['review'].extend({'block':d.get('block'),'text':d['message'],'role':'import_difference','evidence':[d['code']],
+                                      **({'source_range':d['source_range']} if 'source_range' in d else {})}
+                                     for d in reader.diagnostics if d.get('review'))
     recognition['unresolved']=len(recognition['review'])
     (staged/'word-recognition.json').write_text(json.dumps(recognition,ensure_ascii=False,indent=2),encoding='utf8')
     if recognition['review']:reader.diagnostics.append({'code':'WORD_STRUCTURE_REVIEW_RETAINED','review':recognition['review'],
         'message':'Unresolved candidate text retained; inspect word-recognition.json before treating its structure as accepted.'})
-    offsets=[];offset=0
-    for source in chunks:
-        offsets.append(offset);offset+=len(source.encode('utf-16-le'))//2+1
     for index,style,projection,prefix in style_fragments:
         source=chunks[index];start=offsets[index]
         origin['word_styles'].append({'start':start,'end':start+len(source.encode('utf-16-le'))//2,

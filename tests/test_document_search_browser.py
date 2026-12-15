@@ -101,7 +101,9 @@ class DocumentSearch(ManualService):
         self.page.wait_for_function("()=>{const e=document.querySelector('#markdown').sourceEditor;return e.value.slice(e.selectionStart,e.selectionEnd)==='😀特殊[点.]'}")
         self.assertEqual(value(self.page),raw)
         # UX-2.5: literal source replacement is one undo step, including UTF-16.
-        self.page.locator('#replace-scope').select_option('all')
+        # HRS-2.9 SEARCH: an unfocused notebook must identify full-text changes.
+        self.assertEqual(self.page.locator('#replace-scope').input_value(),'all')
+        self.assertTrue(self.page.locator('#replace-scope option[value=topic]').is_disabled())
         self.page.locator('#replace-query').fill('😀替换$1')
         self.page.locator('#replace-all').click()
         self.page.wait_for_function("document.querySelector('#markdown').sourceEditor.value.includes('😀替换$1')")

@@ -243,6 +243,8 @@ function create(ctx){
   const button=document.createElement('button');button.id='btn-preview-copy-markdown';button.type='button';button.className='hrs-code-copy preview-copy-markdown';button.hidden=true;
   $('preview-hint').after(button);let frame=0,snapshot=null,busy=false;
   function refresh(){
+   // A new range must not expose the preceding selection during the next frame.
+   snapshot=null;button.hidden=true;
    cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{
     snapshot=previewMarkdownSelection();button.hidden=!snapshot;
     button.textContent=snapshot?.whole?'复制整块 Markdown':'复制 Markdown';
@@ -252,7 +254,9 @@ function create(ctx){
   button.onmousedown=event=>event.preventDefault();
   button.onclick=async()=>{
    if(busy||!snapshot||snapshot.source!==state.md||snapshot.session!==state.session)return;
-   const current=snapshot;busy=true;button.disabled=true;
+   const current=previewMarkdownSelection();
+   if(!current||current.whole!==snapshot.whole||current.text!==snapshot.text){refresh();return;}
+   busy=true;button.disabled=true;
    try{
     let bundled=false;
     if(root.ReportObjectClipboard.eligible(current.text)&&navigator.clipboard?.write&&window.ClipboardItem){

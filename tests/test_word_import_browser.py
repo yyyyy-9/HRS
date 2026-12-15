@@ -566,6 +566,8 @@ class WordImport(ManualService):
             '## 重建算法 {#sec-algo}\n\n'
             '回引 @sec:sec-sys：\n\n'
             '```python\ndef calc(x, pitch=0.512):\n    return x / pitch\n```\n\n'
+            # HRS-2.9 LOCATE: an explicit code style resolves short heading guesses.
+            '记录振幅。\n\n```python\namplitude = abs(g)\n```\n\n'
             '[^n1]: 引用 `CITATION.cff` 说明。\n'
         )
         source(self.page,rich_md)
@@ -587,6 +589,7 @@ class WordImport(ManualService):
         re_proj=self.destination/'无映射双向回编';re_md=(re_proj/'report.md').read_text('utf8')
         re_receipt=json.loads((re_proj/'word-import.json').read_text('utf8'))
         self.assertEqual(re_receipt['status'],'COMPLETE',re_receipt)
+        self.assertIn('\n```\namplitude = abs(g)\n```',re_md)
         self.assertNotIn('WORD_FIELD_AS_TEXT',[d['code'] for d in re_receipt['diagnostics']])
         self.assertIn('"caption": "0.25 mm 狭缝图像，方案 5 的布局"',re_md)
         self.assertIn('"caption": "248.33 nm 标定表"',re_md)

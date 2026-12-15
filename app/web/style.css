@@ -543,3 +543,34 @@ mark{color:inherit;padding:0 .08em;box-decoration-break:clone}
 .modal-head-controls{display:flex;align-items:center;gap:20px;flex-shrink:0;}
 .formula-history{display:flex;align-items:center;gap:6px;}
 .formula-history button{min-height:30px;padding:4px 10px;font-size:12px;}
+#nav-kinds{display:flex;flex:none;gap:2px;margin:6px 0;padding:3px;border-radius:8px;background:var(--bg)}
+#nav-kinds button,#object-list button{border:0;border-radius:6px;background:transparent;color:var(--text);font:inherit;font-size:12px}
+#nav-kinds button{flex:1;padding:5px 0}
+#nav-kinds button[aria-pressed=true]{background:var(--surface);color:var(--primary);font-weight:700;box-shadow:0 1px 3px #18223814}
+#nav-filter,#history-version{max-width:100%;font:inherit;font-size:12px;padding:7px 9px;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:7px}
+#nav-filter{width:100%;margin-bottom:5px;flex:none}
+#object-list button{text-align:left;flex:none;width:100%;padding:8px}
+#object-list button:hover,#nav-kinds button:hover{background:var(--blue-bg)}
+#object-list b,#object-list small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#object-list small{color:var(--muted);margin-top:4px;font-size:11px}
+#external-change{flex:none;padding:5px 9px;border-radius:6px;background:var(--blue-bg);border:1px solid var(--line);color:var(--primary);font-size:12px;font-weight:650}
+.history-lines{max-height:50vh;overflow:auto;font:13px/1.7 Consolas,monospace}
+.history-lines>div{display:flex;white-space:pre-wrap;overflow-wrap:anywhere;padding:3px 10px;color:var(--ink)}
+.history-lines span{flex:0 0 6em;user-select:none}
+.history-lines .removed{background:#e0454514;border-left:3px solid var(--hrs-danger)}
+.history-lines .added{background:#30a47016;border-left:3px solid var(--green)}
+@media(max-height:900px){
+ .sidebar{gap:14px;padding-top:12px;padding-bottom:10px}
+ .sidebar .recent-section{max-height:clamp(88px,17vh,150px)}
+ .sidebar .side-footer{gap:4px;padding-top:7px}
+ .sidebar .side-footer .mini-tip:not(:first-child){display:none}
+ .sidebar #topic-controls{display:flex;gap:6px;align-items:center;margin:3px 0}
+ .sidebar #topic-controls label{flex:none;font-size:11px}
+ .sidebar #topic-select{flex:1;min-width:0}
+ .sidebar .sidebar-display-grid{margin:6px 0}
+}
+@media(max-height:650px){
+ .sidebar .side-footer{display:none}
+ .sidebar .toc-section.grow{overflow-y:auto}
+ .sidebar .toc-section>.toc{min-height:116px}
+}

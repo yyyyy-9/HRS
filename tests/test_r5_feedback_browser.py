@@ -106,15 +106,38 @@ class R5Editor(ManualService):
         text='# 长稿\n\n## 章节\n\n'+('\n\n'.join('段落%d：保持滚动位置。'%i for i in range(100)))+'\n\n'+fence('report-figure',FIGURE)
         source(self.page,text)
         self.page.locator('#follow-scroll').check()
-        self.page.evaluate("()=>{const p=document.querySelector('#preview-content');p.closest('.page-scroll').scrollTop=1800;const e=document.querySelector('#markdown').sourceEditor;e.setSelectionRange(e.value.indexOf('段落0'));e.focus();}")
-        before=self.page.locator('.page-scroll').first.evaluate('n=>n.scrollTop')
+        # HRS-2.9: wait for the long document, then exercise an actual preview
+        # gesture. Programmatic scrollTop on the previous, empty preview can
+        # pass at zero and doesn't express an intent to suspend input follow.
+        self.page.wait_for_selector('#preview-content .report-figure-wrap')
+        self.page.locator('.page-scroll').first.hover()
+        self.page.mouse.wheel(0,1800)
+        self.page.wait_for_function("document.querySelector('.page-scroll').scrollTop>1500")
+        self.page.evaluate("()=>{const e=document.querySelector('#markdown').sourceEditor;e.setSelectionRange(e.value.indexOf('段落0'));e.focus();}")
+        scroller=self.page.locator('.page-scroll').first
+        self.assertGreater(scroller.evaluate('n=>n.scrollTop'),1500)
+        # Saving may add timestamp rows above the viewport. The same text
+        # must stay at the same visible height even when scrollTop compensates.
+        def visible_anchor():
+            return scroller.evaluate("""pane=>{
+                const bounds=pane.getBoundingClientRect();
+                const p=[...pane.querySelectorAll('.doc-block p')].find(node=>{
+                    const r=node.getBoundingClientRect();
+                    return r.height>0&&r.top>=bounds.top+8&&r.bottom<bounds.bottom;
+                });
+                return [p.textContent,p.getBoundingClientRect().top-bounds.top];
+            }""")
+        label,before=visible_anchor()
+        self.assertIn('保持滚动位置',label)
         self.page.keyboard.insert_text('新输入😀')
-        self.page.wait_for_timeout(650)
-        after=self.page.locator('.page-scroll').first.evaluate('n=>n.scrollTop')
+        self.page.locator('#preview-content p').filter(has_text='新输入😀段落0').wait_for()
+        current,after=visible_anchor()
+        self.assertEqual(current,label)
         self.assertLess(abs(after-before),3)
         self.page.locator('#btn-save').click()
         self.page.wait_for_function("document.querySelector('#save-indicator').textContent.includes('已保存')&&!document.querySelector('#markdown').sourceEditor.readOnly")
-        saved=self.page.locator('.page-scroll').first.evaluate('n=>n.scrollTop')
+        current,saved=visible_anchor()
+        self.assertEqual(current,label)
         self.assertLess(abs(saved-after),3)
         if self.evidence:self.page.screenshot(path=str(self.evidence/'editor-layout.png'))
 

@@ -3,6 +3,7 @@ from file_io import atomic_write, digest
 from contextlib import contextmanager
 from datetime import datetime
 import os
+import re
 from pathlib import Path
 from project_workspace import is_link
 
@@ -37,13 +38,53 @@ def report_lock(folder):
                 fcntl.flock(handle.fileno(),fcntl.LOCK_UN)
         handle.close()
 
+_BACKUP = re.compile(r'(\d{8}_\d{6}_\d{6})_([0-9a-f]{8})\.md', re.ASCII)
+_MAX_BACKUP = 10 * 1024 * 1024
+
+
+def report_backups(folder):
+    """Ignore foreign files, including other tools' Markdown histories."""
+    directory = Path(folder) / '.history'
+    if is_link(directory):
+        raise ValueError('工程 .history 目录不能是链接')
+    if not directory.is_dir():
+        return []
+    candidates = []
+    for path in directory.iterdir():
+        match = _BACKUP.fullmatch(path.name)
+        if not match or is_link(path) or not path.is_file():
+            continue
+        try:
+            stamp = datetime.strptime(match[1], '%Y%m%d_%H%M%S_%f')
+        except ValueError:
+            continue
+        candidates.append((path, stamp))
+    return sorted(candidates, key=lambda item: item[0].name, reverse=True)
+
+
+def read_backup(path):
+    match = _BACKUP.fullmatch(path.name)
+    if not match or is_link(path.parent) or is_link(path) or not path.is_file():
+        raise ValueError('无效的历史版本')
+    with path.open('rb') as stream:
+        raw = stream.read(_MAX_BACKUP + 1)
+    if len(raw) > _MAX_BACKUP or not digest(raw).startswith(match[2]):
+        raise ValueError('版本内容与备份记录不符')
+    return raw
+
+
 def backup_report(folder,source=None):
     folder=Path(folder);data=(Path(source) if source is not None else folder/'report.md').read_bytes();history=folder/'.history'
     if is_link(history):raise ValueError('工程 .history 目录不能是链接')
     history.mkdir(exist_ok=True)
     name=datetime.now().strftime('%Y%m%d_%H%M%S_%f')+'_'+digest(data)[:8]+'.md'
     target=history/name;atomic_write(target,data)
-    for path in sorted(history.glob('*.md'))[:-30]:path.unlink()
+    for path, _ in report_backups(folder)[30:]:
+        try:
+            read_backup(path)
+        except (ValueError, OSError):
+            continue
+        path.unlink()
     return target
 
 def commit_report_locked(folder,data,expected,*,source=None,warnings=None,timestamp_snapshot=None):

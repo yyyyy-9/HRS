@@ -58,6 +58,7 @@ If two operations overlap in UTF-16 coordinates or append/prepend at the exact s
   hrs check <project> --render-profile engineering
   hrs word to-docx <project> --out /path/to/new_output.docx
   ```
+  - Authoring note for clean Word output: prefer flat single-level lists and avoid nested lists where possible (split complex hierarchies into subsections, paragraphs, or a table). Top-level ordinary Markdown lists unify to `1.` / `2.` (`0 cm` / `0 cm` / space) in Word; nested lists retain source markers at `0.5 cm` / `0.6 cm` / space. Numbered display equations compile into symmetric 3-column borderless display-math tables so formulas stay centered and wrap cleanly alongside right-aligned `（N）` numbers.
 - Import Word -> HRS:
   ```bash
   hrs word analyze-word /path/to/input.docx

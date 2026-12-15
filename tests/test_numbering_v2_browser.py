@@ -140,15 +140,49 @@ class UnifiedNumbering(ManualService):
         self.assertTrue(any('REF HN_' in x for x in instructions))
         self.assertEqual(len(root.xpath('//m:oMath',namespaces=ns)),2)
         self.assertEqual(len(root.xpath('//m:f',namespaces=ns)),1)
+        eq_tables=root.xpath('//w:body/w:tbl[.//m:oMathPara]',namespaces=ns)
+        self.assertEqual(len(eq_tables),2)
+        # Adjacent equation tables must be separated by an empty paragraph so
+        # Word/WPS never merge consecutive equations into one multi-row table.
+        self.assertIsNot(eq_tables[0].getnext(),eq_tables[1])
+        self.assertTrue(any(n.tag=='{'+ns['w']+'}p' for n in eq_tables[0].itersiblings() if n is not eq_tables[1]))
+        for tbl in eq_tables:
+            cols=[int(v) for v in tbl.xpath('./w:tblGrid/w:gridCol/@w:w',namespaces=ns)]
+            self.assertEqual(len(cols),3);self.assertEqual(cols[0],cols[2])
+            self.assertEqual(set(tbl.xpath('./w:tblPr/w:tblBorders/*/@w:val',namespaces=ns)),{'nil'})
+            cells=tbl.xpath('./w:tr[1]/w:tc',namespaces=ns)
+            self.assertEqual(cells[1].xpath('./w:p[1]/w:pPr/w:jc/@w:val',namespaces=ns),['center'])
+            self.assertEqual(len(cells[1].xpath('./w:p[1]/m:oMathPara',namespaces=ns)),1)
+            self.assertEqual(cells[2].xpath('./w:p[1]/w:pPr/w:jc/@w:val',namespaces=ns),['right'])
+            self.assertTrue(cells[2].xpath('.//w:fldSimple[contains(@w:instr,"SEQ 公式")]',namespaces=ns))
         if self.evidence:shutil.copyfile(on,self.evidence/'equations_numbered.docx')
         p.locator('#show-equation-numbers').uncheck();self.open_word();off=self.compile()
         with ZipFile(off) as z:root=E.fromstring(z.read('word/document.xml'))
         instructions=root.xpath('//w:instrText/text()|//w:fldSimple/@w:instr',namespaces=ns)
         self.assertFalse(any('SEQ 公式' in x for x in instructions))
+        self.assertEqual(len(root.xpath('//w:body/w:tbl[.//m:oMathPara]',namespaces=ns)),0)
+        self.assertEqual(len(root.xpath('//w:body/w:p[m:oMathPara]',namespaces=ns)),2)
         self.assertTrue(any('HYPERLINK' in x and 'HN_' in x for x in instructions))
         self.assertIn('该公式',''.join(root.xpath('//w:t/text()',namespaces=ns)))
         self.assertEqual(len(root.xpath('//m:oMath',namespaces=ns)),2)
         if self.evidence:shutil.copyfile(off,self.evidence/'equations_unnumbered.docx')
+        # Long numbered display equation splits at top-level semantic boundaries
+        # while keeping its right-aligned SEQ number vertically centered.
+        long_tex=(r'\Phi_f^*(x_s, y_s) = \bar{\Phi}^*(x_s, y_s) + \Delta\Phi_f^*(x_s, y_s), \qquad '
+                  r'\bar{\Phi}^*(x_s, y_s) \equiv \sum_{f=1}^{M} w_f\,\Phi_f^*(x_s, y_s), \qquad '
+                  r'\sum_{f=1}^{M} w_f\,\Delta\Phi_f^*(x_s, y_s) \equiv 0')
+        source(p,'# 长公式\n\n## 说明\n\n<!-- hrs:eq id=eq-long -->\n$$\n'+long_tex+'\n$$\n\n见 @eq:eq-long。\n')
+        p.wait_for_function("document.querySelectorAll('#preview-content .report-equation').length===1")
+        p.locator('#show-equation-numbers').check();self.open_word();long_docx=self.compile()
+        with ZipFile(long_docx) as z:root=E.fromstring(z.read('word/document.xml'))
+        long_tables=root.xpath('//w:body/w:tbl[.//m:oMathPara]',namespaces=ns)
+        self.assertEqual(len(long_tables),1)
+        cells=long_tables[0].xpath('./w:tr[1]/w:tc',namespaces=ns)
+        self.assertGreaterEqual(len(cells[1].xpath('./w:p/m:oMathPara',namespaces=ns)),2)
+        self.assertEqual(set(cells[1].xpath('./w:p/w:pPr/w:jc/@w:val',namespaces=ns)),{'center'})
+        self.assertEqual(cells[2].xpath('./w:tcPr/w:vAlign/@w:val',namespaces=ns),['center'])
+        self.assertEqual(cells[2].xpath('./w:p[1]/w:pPr/w:jc/@w:val',namespaces=ns),['right'])
+        self.assertTrue(cells[2].xpath('.//w:fldSimple[contains(@w:instr,"SEQ 公式")]',namespaces=ns))
 
     def test_07_plain_markdown_figures_and_tables_use_native_word_numbers(self):
         p=self.page;self.docid='e'*32;self.server.registry.register(self.docid,self.project)

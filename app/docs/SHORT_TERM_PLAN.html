@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>短期计划 · HTML Report Studio</title><meta name="hrs-markdown-sha256" content="7fe7ee2a148f1a286ddde4b32e2d896c068ed6ccecc3f40f696a6b498e9c231c"><style>/* 主题：原版蓝（blue）——只覆盖颜色 token，由 theme.css 派生 */
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>短期计划 · HTML Report Studio</title><meta name="hrs-markdown-sha256" content="661dbd531e11c8c4d0b3c6339f2cd01043eb5fc3ee858576ee46edd46fee40e7"><style>/* 主题：原版蓝（blue）——只覆盖颜色 token，由 theme.css 派生 */
 /* HRS 单一颜色定义 v1（试行）
  * 所有组件只引用 var(--hrs-*)，不再写死色值。
  * 主题切换 = 覆盖本文件的变量。 */
@@ -650,11 +650,12 @@ li.hrs-task-item>p:first-child>input[type="checkbox"]:first-child{margin-left:-1
 .hrs-block-times time{font:inherit}
 [data-hrs-show-timestamps="0"] .hrs-block-times{display:none!important}
 .source-code-editor .cm-block-times::after{content:attr(data-created) "\A" attr(data-modified);display:block;padding:5px 0 8px;color:var(--hrs-muted);font-family:var(--font-ui,"Microsoft YaHei UI",sans-serif);font-size:11px;font-weight:400;line-height:1.45;white-space:pre;text-align:right;user-select:none;pointer-events:none}
-</style></head><body class="theme-engineering"><div class="docs-shell"><nav class="docs-nav"><div class="docs-brand">R. HTML Report Studio</div><div class="docs-desc">离线文档 · v2.8.0<br>不需要联网，也不会读取你的报告</div><div class="docs-actions"><a href="USER_GUIDE.html">使用手册</a><a href="CHANGELOG_READABLE.html">更新记录</a><a href="MODULE_OVERVIEW.html">模块说明</a></div></nav><main class="docs-main"><article class="docs-paper" data-hrs-reader-root="1"><h1 id="section-1">短期计划</h1>
+</style></head><body class="theme-engineering"><div class="docs-shell"><nav class="docs-nav"><div class="docs-brand">R. HTML Report Studio</div><div class="docs-desc">离线文档 · v2.9.0<br>不需要联网，也不会读取你的报告</div><div class="docs-actions"><a href="USER_GUIDE.html">使用手册</a><a href="CHANGELOG_READABLE.html">更新记录</a><a href="MODULE_OVERVIEW.html">模块说明</a></div></nav><main class="docs-main"><article class="docs-paper" data-hrs-reader-root="1"><h1 id="section-1">短期计划</h1>
 <p>关联：<a href="CURRENT_STATUS.html">当前状态</a> · <a href="LONG_TERM_ROADMAP.html">长期路线</a> · <a href="HISTORY_INDEX.md">发行记录</a>。</p>
 <ul>
 <li>按真实长稿和旧系统反馈继续核对预览性能、系统剪贴板和定位；维护公式工作集、未变段落复用、隐藏预览按需更新和过期任务取消，后续可见区域排版仍需单独评估定位/搜索及输出边界。</li>
 <li>维护浏览器、标准安装、离线HTML配色、打印、帮助文档、接口和发行清单的一致性。</li>
+<li>结合长稿核对历史差异显示、外部更新时的草稿恢复和聚焦专题下的图表公式定位，保持显式保存与单一正文来源。</li>
 <li>按真实文稿维护表内数学的分列边界、源码查找替换的专题范围，以及标题/图表的可选时间信息；元数据不进入Word或Markdown，未知来源日期不推测。</li>
 <li>沿现有传输类型和组件来源声明维护接口兼容；组件升级显式核对受影响范围，复用已有验证入口。</li>
 <li>完成hrstudio的conda-forge配方审核及频道构建，按构建结果维护安装支持范围。</li>
