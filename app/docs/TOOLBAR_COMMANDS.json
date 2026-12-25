@@ -26,7 +26,7 @@
     },
     {
       "id": "figure.paste",
-      "ui_event": "btn-paste-graphic.click",
+      "ui_event": "insertCommand(paste-graphic)",
       "trigger": "单击",
       "display": "剪贴板粘贴图形",
       "secondary": false
@@ -68,28 +68,28 @@
     },
     {
       "id": "list.decimal",
-      "ui_event": "insertStyledList(decimal)",
+      "ui_event": "insertCommand(list-decimal)",
       "trigger": "下拉",
       "display": "数字列表",
       "secondary": true
     },
     {
       "id": "list.lower-alpha",
-      "ui_event": "insertStyledList(lower-alpha)",
+      "ui_event": "insertCommand(list-lower-alpha)",
       "trigger": "下拉",
       "display": "字母列表",
       "secondary": true
     },
     {
       "id": "list.paren-decimal",
-      "ui_event": "insertStyledList(paren-decimal)",
+      "ui_event": "insertCommand(list-paren-decimal)",
       "trigger": "下拉",
       "display": "括号数字列表",
       "secondary": true
     },
     {
       "id": "list.paren-lower-alpha",
-      "ui_event": "insertStyledList(paren-lower-alpha)",
+      "ui_event": "insertCommand(list-paren-lower-alpha)",
       "trigger": "下拉",
       "display": "括号字母列表",
       "secondary": true

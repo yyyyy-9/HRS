@@ -58,7 +58,7 @@ class MermaidFull(ManualService):
             for i in range(3):self.page.locator('#preview-content .mermaid-card').nth(i).screenshot(path=str(self.evidence/f'user-{i+1}.png'))
 
     def test_02_edit_multiline_label_and_complex_source_without_loss(self):
-        text=self.load_diagrams(CASES[:1]);self.page.locator('#preview-content .mermaid-card').dblclick()
+        text=self.load_diagrams(CASES[:1]);self.page.locator('#preview-content .mermaid-card').dblclick(modifiers=['Shift'])
         self.page.wait_for_selector('#modal-layer:not([hidden])')
         self.page.wait_for_selector('#modal-body .modal-diagram-svg svg')
         name=self.page.locator('#modal-body [aria-label="节点文字"]')
@@ -69,7 +69,7 @@ class MermaidFull(ManualService):
         self.page.locator('#modal-ok').click()
         self.page.wait_for_function('document.querySelector("#preview-content .mermaid-card")?.textContent.includes("0.6 nm")')
         self.assertIn('<br/>0.6 nm',value(self.page))
-        complex_text=self.load_diagrams(CASES[3:4]);self.page.locator('#preview-content .mermaid-card').dblclick()
+        complex_text=self.load_diagrams(CASES[3:4]);self.page.locator('#preview-content .mermaid-card').dblclick(modifiers=['Shift'])
         self.page.wait_for_selector('#modal-body .modal-diagram-svg svg')
         field=self.page.locator('.diagram-source-input');self.assertEqual(field.input_value(),CASES[3]['source'])
         field.fill(CASES[3]['source'].replace('输入','输入源'))
@@ -231,7 +231,7 @@ class MermaidFull(ManualService):
         # MERMAID-DRAG-01: real pointer input must persist the old position
         # annotations, rather than moving a disposable modal-only SVG.
         text=self.load_diagrams(CASES[:1]);p=self.page
-        p.locator('#preview-content .mermaid-card').dblclick()
+        p.locator('#preview-content .mermaid-card').dblclick(modifiers=['Shift'])
         node=p.locator('#modal-body .modal-diagram-svg .pele-node[data-id="B"]')
         node.wait_for();box=node.bounding_box()
         p.mouse.move(box['x']+box['width']/2,box['y']+box['height']/2)
@@ -288,7 +288,7 @@ class MermaidFull(ManualService):
         p.evaluate('id=>ReportStudioProgrammatic.open(id)',did)
         text=manuscript(CASES[:1]).replace('\n','\r\n');source(p,text)
         p.wait_for_selector('#preview-content .mermaid-card svg')
-        p.locator('#preview-content .mermaid-card').dblclick()
+        p.locator('#preview-content .mermaid-card').dblclick(modifiers=['Shift'])
         node=p.locator('#modal-body .modal-diagram-svg [data-node="B"]');node.wait_for();box=node.bounding_box()
         p.mouse.move(box['x']+box['width']/2,box['y']+box['height']/2);p.mouse.down();p.mouse.move(box['x']+box['width']/2+75,box['y']+box['height']/2+45,steps=10);p.mouse.up()
         p.locator('#modal-ok').click();p.wait_for_function('document.querySelector("#markdown").sourceEditor.value.includes("%% pos B ")')
@@ -304,14 +304,14 @@ class MermaidFull(ManualService):
         p.reload();p.wait_for_function('typeof ReportStudioProgrammatic!=="undefined"');p.evaluate('async id=>{await ReportStudioProgrammatic.ready();await ReportStudioProgrammatic.open(id)}',did)
         p.wait_for_selector(selector);self.assertEqual(value(p),placed)
         observed=geometry(p,selector)['nodes']['B'];self.assertAlmostEqual(observed['x'],wanted[0],delta=.01);self.assertAlmostEqual(observed['y'],wanted[1],delta=.01)
-        p.locator('#preview-content .mermaid-card').dblclick();p.locator('#modal-body [data-node="B"]').click()
+        p.locator('#preview-content .mermaid-card').dblclick(modifiers=['Shift']);p.locator('#modal-body [data-node="B"]').click()
         if self.evidence:p.locator('#modal-body').screenshot(path=str(self.evidence/'dragged.png'))
         p.locator('[aria-label="节点文字"]').fill('修改后的节点\n第二行');p.locator('#modal-ok').click()
         p.wait_for_function('document.querySelector("#preview-content").textContent.includes("修改后的节点")')
         observed=geometry(p,selector)['nodes']['B'];self.assertAlmostEqual(observed['x'],wanted[0],delta=.01);self.assertAlmostEqual(observed['y'],wanted[1],delta=.01)
         p.locator('#btn-undo').click();self.assertEqual(value(p),placed)
         p.wait_for_function('text=>[...document.querySelectorAll("#preview-content .doc-block")].every(b=>b._sourceDocument===text)&&!!document.querySelector("#preview-content svg")',arg=placed)
-        p.locator('#preview-content .mermaid-card').dblclick();p.get_by_role('button',name='自动布局',exact=True).click()
+        p.locator('#preview-content .mermaid-card').dblclick(modifiers=['Shift']);p.get_by_role('button',name='自动布局',exact=True).click()
         self.assertNotIn('%% pos',p.locator('.diagram-source-input').input_value())
         if self.evidence:p.locator('#modal-body').screenshot(path=str(self.evidence/'automatic.png'))
         p.locator('#modal-ok').click();self.assertEqual(value(p),text)

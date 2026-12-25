@@ -65,12 +65,12 @@ class FootnotesTables(ManualService):
     def test_02_all_columns_center_is_one_undoable_edit_for_both_table_kinds(self):
         """A single explicit action aligns every column, including empty/merged cells."""
         source(self.page,TEXT)
-        self.page.locator('#preview-content .report-table-wrap').first.locator('td').first.dblclick()
+        self.page.locator('#preview-content .report-table-wrap').first.locator('td').first.dblclick(modifiers=['Shift'])
         self.page.get_by_role('button',name='所有列水平居中',exact=True).click()
         self.page.locator('#modal-cancel').click();self.assertEqual(value(self.page),TEXT)
         for index in (0,1):
             table=self.page.locator('#preview-content .report-table-wrap').nth(index)
-            table.locator('td').first.dblclick()
+            table.locator('td').first.dblclick(modifiers=['Shift'])
             self.page.get_by_role('button',name='所有列水平居中',exact=True).click()
             self.page.get_by_role('button',name='撤销表格',exact=True).click()
             self.page.get_by_role('button',name='重做表格',exact=True).click()

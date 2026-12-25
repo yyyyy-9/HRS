@@ -15,8 +15,9 @@ function parse(html,plain){
  return bundle;
 }
 function eligible(text){
- if(root.SourceBlocks.scan(text).some(r=>r.object))return true;
- const records=root.SourceMap.create(text,root.marked.lexer(root.SourceBlocks.normalized(text).text)).blocks;
+ const blocks=root.SourceBlocks.scan(text);
+ if(blocks.some(r=>r.object||r.objectId))return true;
+ const records=root.SourceMap.create(text,root.marked.lexer(root.SourceBlocks.normalized(text).text),blocks).blocks;
  return records.some(r=>r.type==='reportEquation'||r.type!=='code'&&r.type!=='html'&&/!\[[^\]]*\]\([^)]+\)/.test(r.raw||r.token.raw));
 }
 function attach(editor,{request,context,commit,chooseImage,prepareRich,beforePaste,onError}={}){

@@ -68,11 +68,13 @@ function attachTableCard(outer,source,kind,{canDemote=false}={}){
  const tools=doc.createElement('div');tools.className='hrs-table-tools';
  const title=doc.createElement('span');title.className='hrs-table-kind';title.textContent='表格';
  const actions=doc.createElement('div');actions.className='hrs-table-actions';
+ const edit=doc.createElement('button');edit.type='button';edit.className='hrs-table-copy hrs-table-edit';
+ edit.dataset.tableEdit='1';edit.textContent='编辑表格';edit.title='打开整表编辑器（增删行列、合并单元格或粘贴区域）';
  const toggle=doc.createElement('button');toggle.type='button';toggle.className='hrs-table-toggle';
  toggle.dataset.tableToggle='1';toggle.textContent='查看 MD';toggle.setAttribute('aria-pressed','false');
  const copy=doc.createElement('button');copy.type='button';copy.className='hrs-table-copy';
  copy.dataset.tableCopy='1';copy.textContent='复制表格';copy.title='复制为 Excel / WPS 可分单元格粘贴的 TSV';
- actions.append(toggle,copy);
+ actions.append(edit,toggle,copy);
  if(kind==='gfm-pipe'||canDemote){
   const convert=doc.createElement('button');convert.type='button';convert.className='hrs-table-copy hrs-table-convert';
   convert.dataset.tableConvert=kind==='gfm-pipe'?'to-structured':'to-pipe';
@@ -133,7 +135,7 @@ function create(ctx){
 
  function renderTableObject(obj){
   tableValidate(obj);
-  const outer=document.createElement('div');outer.className='report-table-wrap';outer.dataset.table='1';outer.dataset.tableId=obj.id;outer.title='双击编辑表格';
+  const outer=document.createElement('div');outer.className='report-table-wrap';outer.dataset.table='1';outer.dataset.tableId=obj.id;outer.title='双击单元格或表题修改；点「编辑表格」或 Shift + 双击编辑整表';
   const table=document.createElement('table');table.className='structured-table';
   if(obj.caption.trim()){const caption=document.createElement('caption');caption.className='report-table-caption';caption.dataset.captionText=obj.caption;table.append(caption);}
   const colgroup=document.createElement('colgroup');root.ReportTables.getColumnWidths(obj).forEach(width=>{const col=document.createElement('col');col.style.width=width+'%';colgroup.append(col);});table.append(colgroup);
@@ -144,7 +146,7 @@ function create(ctx){
     const td=document.createElement(r===0?'th':'td');
     const content=document.createElement('div');content.className='table-cell-content';
     appendCaptionInline(content,root.ReportTables.compactDisplayText(cell.text),'cell-'+obj.id+'-'+r+'-'+c);
-    td.append(content);td.dataset.cellRaw=cell.text;td.rowSpan=cell.rowspan;td.colSpan=cell.colspan;
+    td.append(content);td.dataset.cellRaw=cell.text;td.dataset.cellRow=r;td.dataset.cellCol=c;td.rowSpan=cell.rowspan;td.colSpan=cell.colspan;
     if(obj.align?.[c])td.style.textAlign=obj.align[c];
     if(obj.verticalAlign)td.style.verticalAlign=obj.verticalAlign;
     tr.append(td);
@@ -152,11 +154,11 @@ function create(ctx){
    table.append(tr);
   });
   outer.append(table);
-  const hint=document.createElement('div');hint.className='chart-note';hint.textContent='表格 · 双击编辑 / Excel 区域粘贴';outer.append(hint);
+  const hint=document.createElement('div');hint.className='chart-note';hint.textContent='双击单元格或表题修改 · 点「编辑表格」或 Shift + 双击编辑整表';outer.append(hint);
   return outer;
  }
 
- async function insertTableDialog(){
+ async function insertTableDialog(target){
   let rInput,cInput;
   const obj=await ctx.modal({title:'插入表格',kicker:'表格 · 支持 Excel 矩形粘贴',body:outer=>{
    const row=document.createElement('div');row.className='table-setup';outer.append(row);
@@ -171,7 +173,7 @@ function create(ctx){
    if(!Number.isInteger(r)||!Number.isInteger(c)||r<1||r>100||c<1||c>30)throw Error('行数须为 1–100，列数须为 1–30');
    return tableDefault(r,c);
   },okText:'插入表格'});
-  if(obj)ctx.insertAtSelection('\n'+tableSnippet(obj)+'\n');
+  if(obj)ctx.insertBlock(tableSnippet(obj),target);
  }
 
  async function editStructuredTable(block){

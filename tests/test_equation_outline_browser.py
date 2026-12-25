@@ -13,7 +13,7 @@ class EquationOutline(ManualService):
     def test_26_undo_from_source_only_retains_multiline_crlf_tag_and_identity(self):
         body=r'a_j=\mathcal F^{-1}\{F_j\mathcal F M\},\quad'+'\r\n'+r'h_j=\mathcal F^{-1}F_j.\tag{2}'
         raw='# 原稿\r\n\r\n<!-- hrs:eq id=eq-crlf-history -->\r\n\\[\r\n'+body+'\r\n\\]\r\n'
-        self.free(raw);self.page.locator('#preview-content .math-display').dblclick()
+        self.free(raw);self.page.locator('#preview-content .math-display').dblclick(modifiers=['Shift'])
         self.page.locator('math-field[data-ready="1"]').wait_for()
         field=self.page.locator('[data-formula-source]');initial=field.input_value()
         field.fill(r'\def\hrsUnknown{x}')
@@ -27,7 +27,7 @@ class EquationOutline(ManualService):
 
     def test_24_history_restores_selection_and_applies_as_one_host_edit(self):
         raw='# 选区\n\n$$\nx=1\n$$\n';self.free(raw)
-        self.page.locator('#preview-content .math-display').dblclick()
+        self.page.locator('#preview-content .math-display').dblclick(modifiers=['Shift'])
         self.page.locator('math-field[data-ready="1"]').wait_for()
         field=self.page.locator('[data-formula-source]');field.focus();field.evaluate('f=>f.setSelectionRange(0,1)')
         self.page.get_by_role('button',name='分式',exact=True).click()
@@ -48,7 +48,7 @@ class EquationOutline(ManualService):
 
     def test_25_composition_is_one_draft_step_and_history_is_session_bounded(self):
         raw='# 输入法\n\n$$\nx=1\n$$\n';self.free(raw)
-        self.page.locator('#preview-content .math-display').dblclick()
+        self.page.locator('#preview-content .math-display').dblclick(modifiers=['Shift'])
         self.page.locator('math-field[data-ready="1"]').wait_for()
         field=self.page.locator('[data-formula-source]');field.focus()
         # Browser composition events with intermediate input, not a mocked
@@ -66,7 +66,7 @@ class EquationOutline(ManualService):
 
     def test_23_dialog_history_spans_source_tools_and_visual_without_editing_host(self):
         raw='# 历史\r\n\r\n<!-- hrs:eq id=eq-history -->\r\n\\[\r\nx=1\\tag{7}\r\n\\]\r\n'
-        self.free(raw);self.page.locator('#preview-content .math-display').first.dblclick()
+        self.free(raw);self.page.locator('#preview-content .math-display').first.dblclick(modifiers=['Shift'])
         math=self.page.locator('math-field[data-ready="1"]');math.wait_for()
         undo=self.page.locator('.modal-head').get_by_role('button',name='撤销',exact=True)
         redo=self.page.locator('.modal-head').get_by_role('button',name='重做',exact=True)
@@ -81,7 +81,7 @@ class EquationOutline(ManualService):
         self.page.keyboard.press('Control+y');self.assertEqual(field.input_value(),multiline)
         undo.click();undo.click();self.assertTrue(undo.is_disabled())
         self.page.locator('#modal-ok').click();self.assertEqual(value(self.page),raw)
-        self.page.locator('#preview-content .math-display').first.dblclick();math.wait_for()
+        self.page.locator('#preview-content .math-display').first.dblclick(modifiers=['Shift']);math.wait_for()
         self.assertTrue(undo.is_disabled());self.assertTrue(redo.is_disabled())
         hit=math.locator('.ML__mathit').filter(has_text='x').bounding_box()
         self.page.mouse.click(hit['x']+hit['width']/2,hit['y']+hit['height']/2)
@@ -101,7 +101,7 @@ class EquationOutline(ManualService):
     def test_20_formula_samples_spacing_and_rows_preserve_the_draft(self):
         """MATH-UX-04: meaningful pictures, spacing and native row insertion."""
         raw='# 公式工具\r\n\r\n<!-- hrs:eq id=eq-tools -->\r\n\\[\r\nx=1\\tag{7}\r\n\\]\r\n'
-        self.free(raw);self.page.locator('#preview-content .markdown-math').first.dblclick()
+        self.free(raw);self.page.locator('#preview-content .markdown-math').first.dblclick(modifiers=['Shift'])
         math=self.page.locator('#modal-body math-field[data-ready="1"]');math.wait_for()
         self.page.get_by_role('button',name='分段函数',exact=True).wait_for(timeout=3000)
         self.page.wait_for_function('document.querySelectorAll(".formula-structure-sample svg").length>=10')
@@ -125,7 +125,7 @@ class EquationOutline(ManualService):
     def test_21_plain_formula_multiline_and_inline_policy(self):
         """MATH-UX-04: explicit wrapping, no guessing equations or inline display mode."""
         raw='# 换行\n\n$$\nx=1\n$$\n\n行内 $y=2$。\n'
-        self.free(raw);self.page.locator('#preview-content .math-display').first.dblclick()
+        self.free(raw);self.page.locator('#preview-content .math-display').first.dblclick(modifiers=['Shift'])
         self.page.locator('math-field[data-ready="1"]').wait_for()
         self.page.get_by_role('button',name='转为多行',exact=True).click()
         field=self.page.locator('[data-formula-source]')
@@ -136,7 +136,7 @@ class EquationOutline(ManualService):
         self.page.locator('#markdown').evaluate('n=>n.sourceEditor.focus()');self.page.keyboard.press('Control+z')
         self.assertEqual(value(self.page),raw)
         self.page.wait_for_function('raw=>document.querySelector("#preview-content .doc-block")?._sourceDocument===raw',arg=raw)
-        self.page.locator('#preview-content .math-inline').first.dblclick()
+        self.page.locator('#preview-content .math-inline').first.dblclick(modifiers=['Shift'])
         self.page.locator('math-field[data-ready="1"]').wait_for()
         for name in ('新增一行','转为多行','多行等号对齐'):
             self.assertTrue(self.page.get_by_role('button',name=name,exact=True).is_disabled())
@@ -146,7 +146,7 @@ class EquationOutline(ManualService):
         """MATH-UX-04: source insertion respects structural groups and really exports TeX."""
         body=r'\begin{cases}\frac{a}{b}&x>0\\0&x\leq0\end{cases}'
         raw='# 分段\n\n$$\n'+body+'\n$$\n';self.free(raw)
-        self.page.locator('#preview-content .math-display').first.dblclick()
+        self.page.locator('#preview-content .math-display').first.dblclick(modifiers=['Shift'])
         math=self.page.locator('math-field[data-ready="1"]');math.wait_for()
         field=self.page.locator('[data-formula-source]');field.focus()
         field.evaluate('(e,at)=>e.setSelectionRange(at,at)',body.index('{a}')+2)
@@ -165,7 +165,7 @@ class EquationOutline(ManualService):
         self.page.locator('#markdown').evaluate('n=>n.sourceEditor.focus()');self.page.keyboard.press('Control+z')
         self.assertEqual(value(self.page),raw)
         self.page.wait_for_function('raw=>document.querySelector("#preview-content .doc-block")?._sourceDocument===raw',arg=raw)
-        self.page.locator('#preview-content .math-display').first.dblclick();math.wait_for()
+        self.page.locator('#preview-content .math-display').first.dblclick(modifiers=['Shift']);math.wait_for()
         box=math.locator('.ML__mathit').filter(has_text='a').bounding_box()
         self.page.mouse.click(box['x']+box['width']/2,box['y']+box['height']/2)
         self.page.get_by_role('button',name='宽空格',exact=True).click()
@@ -234,7 +234,7 @@ class EquationOutline(ManualService):
     def test_04_visual_math_and_source_share_draft_cancel_and_one_commit(self):
         equation='<!-- hrs:eq id=eq-edit -->\r\n\\[\r\n\\frac{a}{b}+\\boldsymbol{\\alpha}\r\n\\]\r\n'
         raw='# 编辑\r\n\r\n'+equation+'\r\n后文😀。\r\n';self.free(raw)
-        self.page.locator('#preview-content .markdown-math').first.dblclick()
+        self.page.locator('#preview-content .markdown-math').first.dblclick(modifiers=['Shift'])
         math=self.page.locator('#modal-body math-field');math.wait_for(state='visible')
         self.assertEqual(self.page.locator('#modal-body [data-formula-source]').input_value(),r'\frac{a}{b}+\boldsymbol{\alpha}')
         # Use the visible input. Calling focus()+a selection command in the same
@@ -242,7 +242,7 @@ class EquationOutline(ManualService):
         math.click();self.page.keyboard.press('Control+End');self.page.keyboard.type('+z')
         self.page.wait_for_function('()=>{const text=document.querySelector("[data-formula-source]").value;return text.includes("z")&&text===document.querySelector("math-field").getValue("latex");}')
         self.page.locator('#modal-cancel').click();self.assertEqual(value(self.page),raw)
-        self.page.locator('#preview-content .markdown-math').first.dblclick();math.wait_for(state='visible')
+        self.page.locator('#preview-content .markdown-math').first.dblclick(modifiers=['Shift']);math.wait_for(state='visible')
         field=self.page.locator('#modal-body [data-formula-source]');field.fill(r'\frac{m}{n}+\boldsymbol{\beta}')
         self.page.wait_for_function('document.querySelector("math-field").value.includes("beta")')
         self.page.locator('#modal-ok').click()
@@ -308,7 +308,7 @@ class EquationOutline(ManualService):
         self.page.locator('[data-view="split"]').click()
         self.page.wait_for_selector('#preview-content [data-edit-figure]')
         self.assertTrue(checkbox.is_enabled())
-        self.page.locator('#preview-content .report-table-wrap').first.dblclick()
+        self.page.locator('#preview-content .report-table-wrap').first.dblclick(modifiers=['Shift'])
         self.assertTrue(self.page.locator('#modal-layer').is_visible());self.page.locator('#modal-cancel').click()
         self.assertEqual(value(self.page),raw)
 
@@ -355,7 +355,7 @@ class EquationOutline(ManualService):
     def test_15_formula_selection_is_visible_and_drag_and_group_keep_focus(self):
         """MATH-UX-03: real pointer selection, visible contrast and whole-group tools."""
         raw='# 选中公式\n\n$$\n\\frac{abc}{def}+x^2\n$$\n';self.free(raw)
-        self.page.locator('.markdown-math').first.dblclick();math=self.page.locator('math-field');math.wait_for(state='visible')
+        self.page.locator('.markdown-math').first.dblclick(modifiers=['Shift']);math=self.page.locator('math-field');math.wait_for(state='visible')
         self.assertGreaterEqual(math.evaluate('n=>parseFloat(getComputedStyle(n).fontSize)'),24)
         colors=math.evaluate('n=>{const s=getComputedStyle(n);return [s.getPropertyValue("--selection-background-color").trim(),s.getPropertyValue("--selection-color").trim()]}')
         self.assertNotEqual(colors[0],colors[1]);self.assertTrue(all(colors))
@@ -399,7 +399,7 @@ class EquationOutline(ManualService):
         tex=r'''a_j=\mathcal F^{-1}\{F_j\mathcal F M\},\quad
 h_j=\mathcal F^{-1}F_j.'''
         raw='# 傅里叶公式\n\n$$\n'+tex+'\n$$\n';self.free(raw)
-        self.page.locator('.markdown-math').first.dblclick();math=self.page.locator('math-field');math.wait_for(state='visible')
+        self.page.locator('.markdown-math').first.dblclick(modifiers=['Shift']);math=self.page.locator('math-field');math.wait_for(state='visible')
         self.assertEqual(math.evaluate('n=>n.errors'),[])
         h=math.locator('.ML__mathit').filter(has_text=re.compile('^h$')).bounding_box()
         self.page.mouse.click(h['x']+h['width']*.8,h['y']+h['height']/2)
@@ -436,7 +436,7 @@ h_j=\mathcal F^{-1}F_j.'''
                 requests.append(handler.path);time.sleep(2)
             return get(handler)
         with patch.object(QuietHandler,'do_GET',delayed):
-            self.page.locator('.markdown-math').first.dblclick()
+            self.page.locator('.markdown-math').first.dblclick(modifiers=['Shift'])
             self.page.locator('math-field').wait_for(state='visible')
             self.assertEqual(len(requests),1,'The slow real font path was not exercised')
             self.assertTrue(self.page.evaluate('Array.from(document.fonts).some(f=>f.family==="KaTeX_Caligraphic"&&f.status==="loaded")'))
@@ -449,7 +449,7 @@ h_j=\mathcal F^{-1}F_j.'''
         for kind in ('subscript','superscript','function'):
             with self.subTest(kind=kind):
                 if self.page.locator('#modal-layer').is_visible():self.page.locator('#modal-cancel').click()
-                self.page.locator('.markdown-math').first.dblclick();math=self.page.locator('math-field');math.wait_for(state='visible')
+                self.page.locator('.markdown-math').first.dblclick(modifiers=['Shift']);math=self.page.locator('math-field');math.wait_for(state='visible')
                 if kind=='subscript':
                     box=math.locator('.ML__mathit').filter(has_text=re.compile('^j$')).first.bounding_box()
                     self.page.mouse.dblclick(box['x']+box['width']/2,box['y']+box['height']/2)
@@ -476,7 +476,7 @@ h_j=\mathcal F^{-1}F_j.'''
     def test_19_named_function_and_reverse_script_drag_keep_math_structure(self):
         """MATH-UX-03: predefined function atoms and reverse-direction selection."""
         raw='# 函数\n\n$$\n\\sin x+\\mathcal F^{-1}\n$$\n';self.free(raw)
-        self.page.locator('.markdown-math').first.dblclick();math=self.page.locator('math-field');math.wait_for(state='visible')
+        self.page.locator('.markdown-math').first.dblclick(modifiers=['Shift']);math=self.page.locator('math-field');math.wait_for(state='visible')
         function=math.locator('.ML__base').get_by_text('sin',exact=True).last.bounding_box()
         self.page.mouse.dblclick(function['x']+function['width']/2,function['y']+function['height']/2)
         self.page.wait_for_function('document.activeElement===document.querySelector("math-field")')
@@ -495,7 +495,7 @@ h_j=\mathcal F^{-1}F_j.'''
     def test_27_vertical_caret_moves_between_paired_scripts(self):
         """MATH-NAVIGATION-01: a physical click and arrows stay within paired slots."""
         raw='# 配对上下标\n\n$$\nx_{jk}^{-1}+y\n$$\n';self.free(raw)
-        self.page.locator('.markdown-math').first.dblclick()
+        self.page.locator('.markdown-math').first.dblclick(modifiers=['Shift'])
         math=self.page.locator('math-field[data-ready="1"]');math.wait_for()
         box=math.locator('.ML__mathit').filter(has_text=re.compile('^j$')).bounding_box()
         self.page.mouse.click(box['x']+box['width']*.65,box['y']+box['height']/2)
@@ -518,7 +518,7 @@ h_j=\mathcal F^{-1}F_j.'''
         self.assertEqual(value(self.page),raw)
 
         raw='# 结构间隙\n\n$$\n'+r'\frac{ab}{cd}\sqrt{ef}'+'\n$$\n'
-        self.free(raw);self.page.locator('.markdown-math').first.dblclick();math.wait_for()
+        self.free(raw);self.page.locator('.markdown-math').first.dblclick(modifiers=['Shift']);math.wait_for()
         x,y,offset=math.evaluate(r'''n=>{
          const fraction=Array.from({length:n.lastOffset},(_,i)=>i+1).find(i=>n.getElementInfo(i).latex.startsWith("\\frac"));
          const a=n.getElementInfo(fraction).bounds,b=n.getElementInfo(n.lastOffset).bounds;
@@ -532,7 +532,7 @@ h_j=\mathcal F^{-1}F_j.'''
         self.assertEqual(value(self.page),raw)
 
         raw='# 分式中的上下标\n\n$$\n'+r'\frac{x_i^2}{q}'+'\n$$\n'
-        self.free(raw);self.page.locator('.markdown-math').first.dblclick();math.wait_for()
+        self.free(raw);self.page.locator('.markdown-math').first.dblclick(modifiers=['Shift']);math.wait_for()
         box=math.locator('.ML__mathit').filter(has_text=re.compile('^i$')).bounding_box()
         self.page.mouse.click(box['x']+box['width']*.8,box['y']+box['height']/2)
         self.page.wait_for_function('document.activeElement===document.querySelector("math-field")')
@@ -557,27 +557,27 @@ h_j=\mathcal F^{-1}F_j.'''
 
     def test_09_visual_noop_preserves_raw_tag_and_source_template_tabs(self):
         raw='# 公式\n\n\\[\n'+TEX+'\n\\]\n';self.free(raw)
-        self.page.locator('.markdown-math').first.dblclick();self.page.locator('math-field').wait_for(state='visible');self.page.locator('#modal-ok').click()
+        self.page.locator('.markdown-math').first.dblclick(modifiers=['Shift']);self.page.locator('math-field').wait_for(state='visible');self.page.locator('#modal-ok').click()
         self.assertEqual(value(self.page),raw)
-        self.page.locator('.markdown-math').first.dblclick();field=self.page.locator('[data-formula-source]');field.focus();field.press('Control+a');self.page.keyboard.press('Backspace')
+        self.page.locator('.markdown-math').first.dblclick(modifiers=['Shift']);field=self.page.locator('[data-formula-source]');field.focus();field.press('Control+a');self.page.keyboard.press('Backspace')
         self.page.get_by_role('button',name='分式',exact=True).click();self.page.keyboard.type('a');self.page.keyboard.press('Tab');self.page.keyboard.type('b')
         self.assertEqual(field.input_value(),r'\frac{a}{b}');self.page.locator('#modal-ok').click();self.assertIn(r'\frac{a}{b}',value(self.page))
 
     def test_10_mouse_edits_denominator_and_unknown_commands_keep_source(self):
         raw='# 公式\n\n$$\n\\frac{a}{b}\n$$\n';self.free(raw)
-        self.page.locator('.markdown-math').first.dblclick();math=self.page.locator('math-field');math.wait_for(state='visible')
+        self.page.locator('.markdown-math').first.dblclick(modifiers=['Shift']);math=self.page.locator('math-field');math.wait_for(state='visible')
         # MathLive's hit-test surface intentionally covers its character spans.
         # Use the actual mouse at the displayed denominator, as a user does.
         box=math.locator('.ML__mathit').filter(has_text='b').bounding_box();self.page.mouse.dblclick(box['x']+box['width']/2,box['y']+box['height']/2);self.page.keyboard.type('m')
         self.page.wait_for_function('document.querySelector("[data-formula-source]").value==="\\\\frac{a}{m}"')
         self.page.locator('#modal-ok').click();self.assertIn(r'\frac{a}{m}',value(self.page))
-        self.page.locator('.markdown-math').first.dblclick();field=self.page.locator('[data-formula-source]');field.fill(r'\notAnHRSCommand{x}')
+        self.page.locator('.markdown-math').first.dblclick(modifiers=['Shift']);field=self.page.locator('[data-formula-source]');field.fill(r'\notAnHRSCommand{x}')
         self.page.wait_for_function('document.querySelector("math-field").readOnly')
         self.assertEqual(field.input_value(),r'\notAnHRSCommand{x}');self.page.locator('#modal-cancel').click()
 
     def test_11_virtual_keyboard_entry_and_automatic_open_are_disabled(self):
         raw='# 实体键盘\n\n$$\nx^2\n$$\n';self.free(raw)
-        self.page.locator('.markdown-math').first.dblclick();math=self.page.locator('math-field');math.wait_for(state='visible')
+        self.page.locator('.markdown-math').first.dblclick(modifiers=['Shift']);math=self.page.locator('math-field');math.wait_for(state='visible')
         self.assertFalse(math.locator('[part="virtual-keyboard-toggle"]').is_visible())
         math.click();self.page.keyboard.press('Alt+Shift+Space')
         self.page.evaluate('()=>window.mathVirtualKeyboard.show()')

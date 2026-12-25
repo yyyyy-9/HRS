@@ -14,7 +14,7 @@ function listSnippet(style,selection=''){
  const items=lines.length?lines.map(line=>line.replace(/^(\s*)(?:[-+*]|\d+[.)]|[a-zA-Z][.)])[ \t]+/,'$1')):['第一项','第二项'];
  const prefix=style==='bullet'?'- ':'1. ';
  const body=items.map(text=>prefix+text).join('\n');
- return style==='bullet'?'\n'+body+'\n':'\n<!-- hrs:list style='+style+' -->\n'+body+'\n';
+ return style==='bullet'?body:'<!-- hrs:list style='+style+' -->\n'+body;
 }
 function installMarked(marked){
  marked.use({extensions:[{name:'hrsStyledList',level:'block',

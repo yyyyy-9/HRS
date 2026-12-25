@@ -14,7 +14,7 @@ import json
 from pathlib import Path
 import sys
 
-from report_contract import analyze
+from report_contract import analyze, unreferenced_objects
 
 VERSION = 'hrs-agent-read-v1'
 BLOCKED_DIAGNOSTICS = {'UNSUPPORTED_OBJECT_FIELDS'}
@@ -38,7 +38,8 @@ def project(ir: dict, action: str = 'summary', object_id: str | None = None,
     }
     if action == 'summary':
         base.update({'stats': ir['stats'], 'objectCount': len(ir['objects']['entries']),
-                     'referenceCount': len(ir['references'])})
+                     'referenceCount': len(ir['references']),
+                     'unreferenced_objects': unreferenced_objects(ir)})
     elif action == 'objects':
         base['objects'] = ir['objects']['entries']
     elif action == 'references':

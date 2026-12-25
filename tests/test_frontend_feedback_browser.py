@@ -46,7 +46,7 @@ class FrontendFeedback(ManualService):
             try:return len([e for e in cdp.send('DOMDebugger.getEventListeners',{'objectId':body})['listeners'] if e['type']=='keydown'])
             finally:cdp.send('Runtime.releaseObjectGroup',{'objectGroup':group})
         def open_table():
-            p.locator('#preview-content .report-table-wrap td').first.dblclick()
+            p.locator('#preview-content .report-table-wrap td').first.dblclick(modifiers=['Shift'])
             # This pinned driver's Locator.wait_for leaves a remote element
             # handle alive. Await a boolean so the observer cannot retain grids.
             p.wait_for_function("document.querySelector('.table-edit-grid')?.getClientRects().length>0")

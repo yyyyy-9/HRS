@@ -43,10 +43,9 @@ MD='\n\n'.join([
 class MixedObjects(unittest.TestCase):
     def test_original_preview_export_and_reader_regression(self):
       with browser_session() as browser, tempfile.TemporaryDirectory(prefix='hrs-retained-') as directory:
-       with LiveDocument(browser,Path(directory),MD,profile='engineering', assets=ASSET, init_script='Object.hasOwn=undefined') as document:
+       with LiveDocument(browser,Path(directory),MD,profile='engineering', assets=ASSET) as document:
         page=document.page; errors=document.errors
-        assert page.evaluate("typeof pele.render==='function' && typeof ReportMermaid.render==='function' && Object.hasOwn({x:1},'x') && !Object.hasOwn(Object.create({x:1}),'x')"), 'complete offline renderer must initialize with the shared missing-API fallback'
-        assert page.evaluate("(()=>{try{Object.hasOwn(null,'x');return false}catch(error){return error instanceof TypeError}})()"), 'fallback must preserve the native null rejection'
+        assert page.evaluate("typeof pele.render==='function' && typeof ReportMermaid.render==='function' && typeof Object.hasOwn==='function'"), 'complete offline renderer must initialize on Chrome 131+ baseline'
         page.locator('.report-table-wrap').first.wait_for(timeout=18000)
         page.locator('#show-equation-numbers').check()
         page.wait_for_function("document.querySelector('#preview-content').dataset.hrsShowEquationNumbers==='1'")

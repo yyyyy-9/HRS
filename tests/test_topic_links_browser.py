@@ -45,7 +45,7 @@ class TopicLinks(ManualService):
     def test_plain_mermaid_caption_materializes_one_existing_figure(self):
         p=self.page;diagram='sequenceDiagram\r\n participant A\r\n A->>B: ping'
         original='# Diagram\r\n\r\n```mermaid\r\n'+diagram+'\r\n```\r\n';source(p,original)
-        p.locator('#preview-content .mermaid-card').dblclick()
+        p.locator('#preview-content .mermaid-card').dblclick(modifiers=['Shift'])
         field=p.locator('#modal-body .table-caption-input')
         self.assertEqual(field.count(),1,'Ordinary Mermaid has no caption control')
         field.fill('Exchange');p.locator('#modal-ok').click()
@@ -55,7 +55,7 @@ class TopicLinks(ManualService):
         self.assertEqual(changed.count('report-figure-v1'),1)
         p.keyboard.press('Control+z');self.assertEqual(value(p),original)
         p.keyboard.press('Control+y');self.assertEqual(value(p),changed)
-        p.locator('#preview-content .report-figure-wrap').dblclick()
+        p.locator('#preview-content .report-figure-wrap').dblclick(modifiers=['Shift'])
         p.locator('#modal-body .table-caption-input').fill('Changed caption');p.locator('#modal-ok').click()
         p.wait_for_function("document.querySelector('#preview-content figcaption')?.textContent.includes('Changed caption')")
         self.assertIn(obj['id'],value(p));self.assertEqual(value(p).count('report-figure-v1'),1)

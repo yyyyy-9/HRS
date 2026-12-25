@@ -265,6 +265,44 @@ $$\boldsymbol{x}=1$$
   self.page.wait_for_function("document.querySelector('#markdown').sourceEditor.value.includes('草稿内容')")
   self.assertEqual(self.page.locator('#color-theme').input_value(),'navy');self.assertFalse(self.page.locator('#show-object-numbers').is_checked())
 
+ def test_16_changed_archive_images_require_explicit_new_draft(self):
+  """HRS-HTML-IMAGE-01. Strict recovery rejects an external swap. Only a unique, readable replacement qualifies."""
+  import base64
+  from test_v061_import_contract import PNG
+  p=self.page
+  (self.project/'assets/sample.png').write_bytes(PNG)
+  original='# Archive\n\n![figure](assets/sample.png)\n'
+  source(p,original)
+  html=self.document.export()
+  encoded=base64.b64encode(PNG).decode()
+  self.assertEqual(html.count(encoded),1)
+  new=p.evaluate("()=>document.createElement('canvas').toDataURL().split(',')[1]")
+  changed=html.replace(encoded,new)
+  def read(text):
+   return p.evaluate("""async html=>{
+    const t=document.createElement('template');t.innerHTML=html;const doc=t.content;
+    return ReportExportArchive.readArchive(JSON.parse(doc.getElementById('report-source').textContent),doc);
+   }""",text)
+  with self.assertRaisesRegex(Exception,'SHA-256.*sample.png'):read(changed)
+  def load(text):
+   p.locator('#file-import').set_input_files({'name':'changed.html','mimeType':'text/html','buffer':text.encode('utf8')})
+  load(html.replace(encoded,'bm90IGFuIGltYWdl'))
+  p.wait_for_function("document.querySelector('#toast').textContent.includes('无法解码')")
+  self.assertFalse(p.locator('.confirm-window').count())
+  load(changed)
+  dialog=p.locator('.confirm-window')
+  self.assertIn('assets/sample.png',dialog.inner_text())
+  dialog.get_by_text('取消',exact=True).click()
+  self.assertEqual(value(p),original)
+  load(changed)
+  dialog.get_by_text('用当前图片导入新草稿',exact=True).click()
+  p.locator('#modal-extra').click()
+  p.wait_for_function("document.querySelector('#toast').textContent.includes('1 张变更图片')")
+  restored=read(self.document.export())
+  self.assertEqual(restored['markdown'],original)
+  self.assertEqual(restored['assets'],{'sample.png':new})
+  self.assertEqual((self.project/'assets/sample.png').read_bytes(),PNG)
+
  def test_12_table_toolbar_column_alignment_and_retained_actions(self):
   model={**TABLE,'verticalAlign':'bottom'}
   source(self.page,'# 编辑\n\n```report-table\n'+json.dumps(model,ensure_ascii=False)+'\n```\n')
@@ -296,7 +334,7 @@ $$\boldsymbol{x}=1$$
 
  def test_14_table_source_change_refuses_stale_dialog(self):
   original=table_source();source(self.page,original);self.page.wait_for_selector('.hrs-table-mini')
-  self.page.locator('table').first.dblclick();self.page.wait_for_selector('.table-edit-grid textarea')
+  self.page.locator('table').first.dblclick(modifiers=['Shift']);self.page.wait_for_selector('.table-edit-grid textarea')
   self.page.locator('.table-caption-input').fill('不应提交的题注')
   current=original+'\n另一处源文变更\n';source(self.page,current)
   self.page.locator('#modal-ok').click()

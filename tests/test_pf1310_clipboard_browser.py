@@ -67,6 +67,18 @@ def main():
    restored=page.evaluate("async html=>{const t=document.createElement('template');t.innerHTML=html;return ReportExportArchive.readArchive(JSON.parse(t.content.querySelector('#report-source').textContent),t.content)}",html)
    assert restored['markdown']==snapshot;assert restored['renderOptions']==default_render_options(show_object_numbers=False,show_heading_numbers=False,show_equation_numbers=False,show_timestamps=False,preserve_blank_lines=True);cases.append('archive-restores-source-and-hidden-number-option')
    (out/'all-objects.html').write_text(html,encoding='utf8');page.screenshot(path=str(out/'table-caption.png'))
+   # A pipe table alone has no JSON fence or image to trigger object copying.
+   pipe='| 参数 | 数值 |\n|---|---|\n| 狭缝 | 0.25 mm |\n\n: 结果 {#tbl-pipe}\n\n见 @tbl:tbl-pipe 和 @fig:fig-outside，示例 `@tbl:tbl-pipe`。'
+   source(page,pipe+'\n\n');select(page,0,len(pipe));page.keyboard.press('Control+C')
+   wait_rich_clipboard(page,pipe)
+   for plain in (False,True):
+    if plain:page.evaluate('text=>navigator.clipboard.writeText(text)',pipe)
+    before=value(page);select(page,len(before),len(before));page.keyboard.press('Control+V')
+    page.wait_for_function("n=>document.querySelector('#markdown').sourceEditor.value.length>n",arg=len(before))
+    copied=value(page)[len(before):];ids=set(analyze(copied)['objects']['ids'])
+    assert len(ids)==1 and not ids.intersection(analyze(before)['objects']['ids']),copied
+    assert copied.replace('\r\n','\n').strip('\n')==pipe.replace('tbl-pipe',ids.pop(),2),copied
+   cases.append('standalone-pipe-bundle-and-plain-copy')
    assert not errors,errors
   (out/'cases.json').write_text(json.dumps(cases,ensure_ascii=False,indent=2),encoding='utf8')
  print('RC2 clipboard, tables and options browser cases PASS:',len(cases))

@@ -17,15 +17,20 @@ function create(ctx){
 
  function restorePreviewViewport(anchor){
   if(!anchor?.node){if(anchor)anchor.scroller.scrollTop=anchor.top;return;}
-  let position=anchor.start;
-  if(anchor.source!==ctx.state.md&&typeof anchor.source==='string'){
-   const a=anchor.source,b=ctx.state.md;let prefix=0,x=a.length,y=b.length;
-   while(prefix<x&&prefix<y&&a[prefix]===b[prefix])prefix++;
-   while(x>prefix&&y>prefix&&a[x-1]===b[y-1]){x--;y--;}
-   position=position>=x?position+y-x:position>prefix?prefix:position;
+  let node=null;
+  if(anchor.node.isConnected&&ctx.preview.contains(anchor.node)&&anchor.source===ctx.getPositionMap()?.source){
+   node=anchor.node;
+  }else{
+   let position=anchor.start;
+   if(anchor.source!==ctx.state.md&&typeof anchor.source==='string'){
+    const a=anchor.source,b=ctx.state.md;let prefix=0,x=a.length,y=b.length;
+    while(prefix<x&&prefix<y&&a[prefix]===b[prefix])prefix++;
+    while(x>prefix&&y>prefix&&a[x-1]===b[y-1]){x--;y--;}
+    position=position>=x?position+y-x:position>prefix?prefix:position;
+   }
+   const record=ctx.getPositionMap()?.at(Math.min(position,ctx.state.md.length));
+   node=record&&ctx.preview.querySelector(`[data-map-index="${record.index}"]`);
   }
-  const record=ctx.getPositionMap()?.at(Math.min(position,ctx.state.md.length));
-  const node=record&&ctx.preview.querySelector(`[data-map-index="${record.index}"]`);
   if(node)anchor.scroller.scrollTop+=node.getBoundingClientRect().top-anchor.scroller.getBoundingClientRect().top-anchor.offset;
   else anchor.scroller.scrollTop=anchor.top;
  }
@@ -85,10 +90,10 @@ function create(ctx){
   clearPreviewEdit();ctx.history.previewStart=null;ctx.getOutlineView()?.reveal(range.start);scrollFollow?.suspend();
   const snapshot=ctx.state.md;
   if((['problem','source'].includes(origin)||origin==='toc'&&ctx.state.view!=='reading')&&ctx.state.view!=='split')await ctx.switchView('split');
-  if(ctx.state.view==='source'&&origin==='reference'){
+  if(ctx.state.view==='source'&&['reference','history'].includes(origin)){
    SourceMap.assertRange(ctx.state.md,range,null,snapshot);const record=ctx.currentSourceMap().at(range.start);
    if(record?.type==='hrsFootnoteDef'&&ctx.sourceProjection.range)revealSourceNote(record);
-   else ctx.sourceProjection.reveal(range.start,range.end,{select:false});return;
+   else ctx.sourceProjection.reveal(range.start,range.end,{select:origin==='history'});return;
   }
   if(ctx.getPositionMap()?.source!==ctx.state.md){if(ctx.state.visualFocused)ctx.commitFocusedVisual();await ctx.render();}
   SourceMap.assertRange(ctx.state.md,range,null,snapshot);
@@ -165,6 +170,7 @@ function create(ctx){
   initScrollFollow,
   getScrollFollow:()=>scrollFollow,
   suspendScrollFollow:()=>scrollFollow?.suspend(),
+  layoutChange:(action,options)=>{if(viewControls)viewControls.layoutChange(action,options);else action();},
   refreshViewControls:()=>viewControls?.refresh()
  };
 }

@@ -10,6 +10,7 @@ const QUALITY={compact:{label:'轻量发布',dpi:150},standard:{label:'标准发
 const MODE={recompilable:'可回编归档',reading:'纯阅读发布'};
 const IMAGE_MIME={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',svg:'image/svg+xml',emf:'application/octet-stream',pdf:'application/pdf'};
 const MAX_ARCHIVE_SOURCE=30*1024*1024;
+const MAX_ASSET_BYTES=12*1024*1024;
 const MAX_HTML=36*1024*1024;
 const paths=root.ReportAssetPaths||(typeof module!=='undefined'&&module.exports?require('./asset_paths.js'):null);
 const validName={test:value=>!!paths.normalize(value,{originals:true})&&paths.normalize(value,{originals:true})===value};
@@ -55,7 +56,7 @@ async function inflateBytes(packed,limit){
  let count=0;
  try{
   for(;;){const {done,value}=await reader.read();if(done)break;count+=value.length;
-   if(count>limit||count>12*1024*1024)throw Error('归档附件解压超出原始大小限制');chunks.push(value);}
+   if(count>limit||count>MAX_ASSET_BYTES)throw Error('归档附件解压超出原始大小限制');chunks.push(value);}
  }catch(e){try{await reader.cancel();}catch{}throw Error('归档 Deflate 解压失败或存在过量展开：'+e.message);}
  const out=new Uint8Array(count);let offset=0;for(const chunk of chunks){out.set(chunk,offset);offset+=chunk.length;}return out;
 }
@@ -109,7 +110,9 @@ async function buildArchive({md,assetRecords,domRefs,opts,template,theme,renderP
  const bodyBytes=new TextEncoder().encode(md);
  return {format:'html-report-studio-v2',profile,snapshot:{kind:md===savedMd?'saved':'working-copy',markdownSha256:await hash(bodyBytes),projectRevision:projectRevision||null},markdown:md,template,theme,renderProfile,renderOptions,colorTheme,blockTimestamps,assetIndex,blobs};
 }
-async function readArchive(payload,doc){
+// CLI and ordinary recovery require the exact archived bytes. Only interactive
+// import can offer a new draft for uniquely mapped, decodable display images.
+async function readArchive(payload,doc,confirmReplacements=null){
  if(!payload||payload.format!=='html-report-studio-v2')throw Error('HTML 不是 v2 归档');
  if(payload.profile?.sourceMode==='reading')throw Error('这是纯阅读 HTML，没有嵌入可恢复的 Markdown 工程数据');
  if(payload.profile?.sourceMode!=='recompilable')throw Error('源文件策略未受支持');
@@ -119,6 +122,15 @@ async function readArchive(payload,doc){
  if(payload.snapshot?.markdownSha256!==await hash(new TextEncoder().encode(payload.markdown)))throw Error('Markdown SHA-256 校验失败');
  const names=Object.keys(index);if(names.length>100)throw Error('附件数量超限');
  const blobKeys=Object.keys(blobs);if(blobKeys.length>100)throw Error('归档块数量超限');
+ const links=new Map(),images=new Map(),replacements=[];
+ for(const name of names){
+  const id=index[name]?.blobId;
+  links.set(id,(links.get(id)||0)+1);
+ }
+ for(const img of doc?.querySelectorAll('img[data-report-blob]')||[]){
+  const id=img.getAttribute('data-report-blob');
+  if(links.has(id))images.set(id,images.has(id)?null:img);
+ }
  const data={};let total=0;
  for(const name of names){
   if(!validName.test(name))throw Error('归档文件名不安全：'+name);
@@ -126,13 +138,13 @@ async function readArchive(payload,doc){
   const id=item.blobId,meta=blobs[id];
   if(!/^sha256:[a-f0-9]{64}$/.test(id)||!meta||typeof meta!=='object')throw Error('归档资源哈希无效：'+name);
   const suffixMime=guessMime(name.slice(7));
-  if(meta.mime!==suffixMime||!Number.isSafeInteger(meta.bytes)||meta.bytes<1||meta.bytes>12*1024*1024)throw Error('归档资源类型或尺寸不合法：'+name);
+  if(meta.mime!==suffixMime||!Number.isSafeInteger(meta.bytes)||meta.bytes<1||meta.bytes>MAX_ASSET_BYTES)throw Error('归档资源类型或尺寸不合法：'+name);
   let encoded;
   if(Object.prototype.hasOwnProperty.call(meta,'domRef')){
    if(meta.domRef!==id)throw Error('DOM 图片引用哈希不一致：'+name);
-   const imgs=[...doc.querySelectorAll('img[data-report-blob]')].filter(img=>img.getAttribute('data-report-blob')===id);
-   if(imgs.length!==1)throw Error('DOM 图片哈希引用不存在或不唯一：'+name);
-   const uri=imgs[0].getAttribute('src')||'';
+   const img=images.get(id);
+   if(!img)throw Error('DOM 图片哈希引用不存在或不唯一：'+name);
+   const uri=img.getAttribute('src')||'';
    const prefix=`data:${meta.mime};base64,`;
    if(!uri.startsWith(prefix))throw Error('DOM 图片 MIME 与资源索引不匹配：'+name);
    encoded=uri.slice(prefix.length);
@@ -144,17 +156,28 @@ async function readArchive(payload,doc){
   if(meta.codec!==undefined && meta.codec!=='deflate')throw Error('不支持的归档压缩格式：'+name);
   if(meta.codec==='deflate'&&Object.prototype.hasOwnProperty.call(meta,'domRef'))throw Error('DOM 资源不能同时被压缩');
   const bytes=meta.codec==='deflate'?await inflateBytes(stored,meta.bytes):stored;
-  if(bytes.length!==meta.bytes||await hash(bytes)!==id.slice(7))throw Error('归档附件 SHA-256 校验失败：'+name);
+  if(!bytes.length||bytes.length>MAX_ASSET_BYTES)throw Error('归档附件大小不合法：'+name);
   total+=bytes.length;if(total>MAX_ARCHIVE_SOURCE)throw Error('归档附件总大小超过 30 MiB');
+  const matches=await hash(bytes)===id.slice(7);
+  if(bytes.length!==meta.bytes||!matches){
+   if(typeof confirmReplacements!=='function'||matches||meta.domRef!==id||meta.base64!==undefined||
+      links.get(id)!==1||item.role!=='display'||!/^image\/(png|jpeg|gif|webp)$/.test(meta.mime))
+    throw Error('归档附件 SHA-256 校验失败：'+name+'。请从源工程更新附件并重新导出 HTML。');
+   // Decode only the replacement, one at a time. Release its pixel buffer
+   // immediately, without loading URLs from the imported document.
+   try{(await root.createImageBitmap(new Blob([bytes],{type:meta.mime}))).close();}
+   catch{throw Error('替换后的图片无法解码：'+name);}
+   replacements.push(name);
+  }
   data[name.slice(7)]=meta.codec==='deflate'?bytesToBase64(bytes):encoded;
  }
  // Every blob must have a referenced asset index (no orphan source blocks).
- const linked=new Set(names.map(name=>index[name].blobId));
- if(blobKeys.some(x=>!linked.has(x)))throw Error('归档包含未引用的数据块');
+ if(blobKeys.some(x=>!links.has(x)))throw Error('归档包含未引用的数据块');
  if(payload.renderProfile!==undefined&&payload.renderProfile!==profiles.normalize(payload.renderProfile))throw Error('归档渲染模式无效');
  if(payload.renderOptions!==undefined&&typeof payload.renderOptions?.show_object_numbers!=='boolean')throw Error('归档显示选项无效');
  const renderOptions=profiles.normalizeOptions(payload.renderOptions),colorTheme=themes.normalize(payload.colorTheme);
  if(payload.colorTheme!==undefined&&payload.colorTheme!==colorTheme)throw Error('归档配色主题无效');
+ if(replacements.length&&await confirmReplacements(replacements)!==true)return null;
  return {markdown:payload.markdown,assets:data,template:payload.template,colorTheme,renderOptions,blockTimestamps:payload.blockTimestamps,...(payload.renderProfile===undefined?{}:{renderProfile:payload.renderProfile})};
 }
 root.ReportExportArchive={QUALITY,MODE,MAX_HTML,options,targetSize,guessMime,hash,bytesToBase64,base64ToBytes,safeJson,buildArchive,readArchive};

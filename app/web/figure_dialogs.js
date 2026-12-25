@@ -20,13 +20,17 @@ function create(ctx){
   return obj;
  }
 
+ function applyWidth(media,obj){
+  if(!obj.displayWidth)return;
+  media.style.width=obj.displayWidth+'%';media.classList.add('hrs-media-sized');
+ }
  function figureElement(obj){
-  const figure=document.createElement('figure');figure.className='report-figure-wrap';figure.dataset.figureId=obj.id;figure.title='双击修改图题或图形';
+  const figure=document.createElement('figure');figure.className='report-figure-wrap';figure.dataset.figureId=obj.id;figure.title=obj.kind==='mermaid'?'双击编辑流程图节点与源码':'单击图片放大；双击题注修改；点下方按钮调宽或编辑属性';
   if(obj.kind==='image'){
    const img=document.createElement('img');img.alt=obj.alt||obj.caption;const name=obj.src.substring(7);
    img.src='/assets/'+encodeURIComponent(name)+'?document_id='+encodeURIComponent(state.documentId)+'&draft_id='+encodeURIComponent(state.draftId);
    root.ReportPreviewImages.dimensions(img,obj.rendition);
-   const media=document.createElement('div');media.className='figure-media-stage';media.append(img);figure.append(media);
+   const media=document.createElement('div');media.className='figure-media-stage';applyWidth(media,obj);media.append(img);figure.append(media);
    if(obj.sourceAsset?.toLowerCase().endsWith('.pdf')){
     const pdf=document.createElement('a');pdf.className='figure-source-link';
     pdf.href='/assets/'+encodeURIComponent(obj.sourceAsset.slice(7))+'?document_id='+encodeURIComponent(state.documentId)+'&draft_id='+encodeURIComponent(state.draftId);
@@ -39,18 +43,23 @@ function create(ctx){
    figure.append(graph);
   }
   if(obj.caption.trim()){const caption=document.createElement('figcaption');caption.className='report-figure-caption';caption.dataset.captionText=obj.caption;figure.append(caption);}
-  if(obj.kind==='mermaid'){const note=document.createElement('div');note.className='chart-note';note.textContent='流程图 · 双击编辑节点或源码';figure.append(note);}
-  if(obj.kind==='image'){const edit=document.createElement('button');edit.type='button';edit.className='chart-note figure-edit-button';edit.textContent='编辑图题 / 属性';edit.dataset.editFigure='1';figure.append(edit);}
+  if(obj.kind==='mermaid'){const note=document.createElement('div');note.className='chart-note';note.textContent='流程图 · 双击编辑节点与源码';figure.append(note);}
+  if(obj.kind==='image'){
+   const bar=document.createElement('div');bar.className='chart-note figure-edit-bar';
+   const widthBtn=document.createElement('button');widthBtn.type='button';widthBtn.className='figure-edit-button';widthBtn.textContent='调整宽度';widthBtn.dataset.editWidth='1';
+   const edit=document.createElement('button');edit.type='button';edit.className='figure-edit-button';edit.textContent='编辑图题 / 属性';edit.dataset.editFigure='1';
+   bar.append(widthBtn,edit);figure.append(bar);
+  }
   return figure;
  }
 
- async function insertFigureDialog(){
+ async function insertFigureDialog(target){
   let caption;
   const obj=await ctx.modal({title:'插入带图题的流程图',kicker:'图 · 可自动编号',body:outer=>{
    const p=document.createElement('p');p.className='modal-help';p.textContent='可先生成一个可编辑流程图，也可以通过“图片”按钮插入带题注的图片。图号将由最终位置自动计算。';outer.append(p);
    caption=document.createElement('input');caption.className='table-caption-input';caption.placeholder='图题（不需要输入图号）';caption.value='数据处理流程';outer.append(caption);
   },onOk:()=>{const item=figureDefault('mermaid');item.caption=caption.value;return item;},okText:'插入图形'});
-  if(obj)ctx.insertAtSelection('\n'+figureSnippet(obj)+'\n');
+  if(obj)ctx.insertBlock(figureSnippet(obj),target);
  }
 
  async function diagramDialog(originalSource,options={}){
@@ -156,8 +165,8 @@ function create(ctx){
  }
 
  function groupElement(obj){
-  const figure=document.createElement('figure');figure.className='report-figure-wrap report-image-group';figure.dataset.figureId=obj.id;figure.title='双击编辑组图、行列、子图顺序及说明';
-  const grid=document.createElement('div');grid.className='image-group-grid';grid.style.setProperty('--group-columns',obj.columns);
+  const figure=document.createElement('figure');figure.className='report-figure-wrap report-image-group';figure.dataset.figureId=obj.id;figure.title='单击图片放大；双击题注修改；点下方按钮调宽或编辑组图';
+  const grid=document.createElement('div');grid.className='image-group-grid';applyWidth(grid,obj);grid.style.setProperty('--group-columns',obj.columns);
   obj.images.forEach((item,index)=>{
    const cell=document.createElement('div');cell.className='image-group-cell';
    const img=document.createElement('img');img.alt=item.caption;img.src='/assets/'+encodeURIComponent(item.src.slice(7))+'?document_id='+encodeURIComponent(state.documentId)+'&draft_id='+encodeURIComponent(state.draftId);
@@ -176,7 +185,10 @@ function create(ctx){
   }
   figure.append(grid);
   if(obj.caption.trim()){const caption=document.createElement('figcaption');caption.className='report-figure-caption';caption.dataset.captionText=obj.caption;figure.append(caption);}
-  const edit=document.createElement('button');edit.type='button';edit.className='chart-note figure-edit-button';edit.dataset.editFigure='1';edit.textContent='编辑组图 / 图题';figure.append(edit);
+  const bar=document.createElement('div');bar.className='chart-note figure-edit-bar';
+  const widthBtn=document.createElement('button');widthBtn.type='button';widthBtn.className='figure-edit-button';widthBtn.dataset.editWidth='1';widthBtn.textContent='调整宽度';
+  const edit=document.createElement('button');edit.type='button';edit.className='figure-edit-button';edit.dataset.editFigure='1';edit.textContent='编辑组图 / 图题';
+  bar.append(widthBtn,edit);figure.append(bar);
   return figure;
  }
 
@@ -294,13 +306,18 @@ function create(ctx){
   }});
  }
 
- async function insertGroup(){
-  if(state.markdownFile&&!await ctx.ensureAttachmentProject())return;
-  ctx.commitSource();ctx.commitFocusedVisual();
-  const snapshot=state.md,session=state.session,bookmark={start:editor.selectionStart,end:editor.selectionEnd};
+ async function attachmentTarget(target){
+  if(!target.current())throw Error('文稿已变化，请重新定位后插入');
+  if(!state.markdownFile)return target;
+  if(!await ctx.ensureAttachmentProject())return null;
+  // The user-approved conversion changes session and storage, not the text.
+  if(state.md!==target.md)throw Error('另存为工程后文稿已变化，请重新定位后插入');
+  return ctx.blockTarget(target);
+ }
+ async function insertGroup(target){
+  target=await attachmentTarget(target);if(!target)return;
   const obj=await groupDialog();if(!obj)return;
-  if(state.session!==session||state.md!==snapshot)return ctx.toast('文稿已变化，请重新插入组图');
-  ctx.insertAtSelection('\n'+root.ReportLayout.groupSnippet(obj)+'\n',bookmark);ctx.toast('组图已暂存；按“保存”写入正式文档');
+  if(ctx.insertBlock(root.ReportLayout.groupSnippet(obj),target))ctx.toast('组图已暂存；按“保存”写入正式文档');
  }
 
  async function editGroup(block){
@@ -312,26 +329,21 @@ function create(ctx){
   }catch(error){ctx.toast(error.message);ctx.scheduleRender();}
  }
 
- function imageInsertionContext(){
-  return {bookmark:{start:editor.selectionStart,end:editor.selectionEnd},docId:state.documentId,draftId:state.draftId,md:state.md};
- }
-
- function addUploadedFigure(reply,{bookmark,docId,draftId,md}){
-  if(state.documentId!==docId||state.draftId!==draftId||state.md!==md)throw Error('文稿在图片读取时已变化，请重新插入');
+ function addUploadedFigure(reply,target){
   const fig=figureDefault('image',reply.path);fig.caption='';
   if(reply.vector_source)fig.vectorSource=reply.vector_source;
   if(reply.source_asset)fig.sourceAsset=reply.source_asset;
   if(reply.raster_fallback)fig.rasterFallback=reply.raster_fallback;
   if(reply.rendition)fig.rendition=reply.rendition;
-  ctx.insertAtSelection('\n'+figureSnippet(fig)+'\n',bookmark);
+  if(!ctx.insertBlock(figureSnippet(fig),target))return;
   if(reply.warnings?.length)ctx.toast(reply.warnings.join('；').slice(0,260));
   else ctx.toast(reply.vector_source?'EMF 原件已保留；预览格式：'+(reply.path.endsWith('.svg')?'SVG 矢量':'PNG 备用'):'图片已暂存；按「保存正式稿」后写入正式文档');
  }
 
- async function insertImage(file,linkedFiles=[],context=imageInsertionContext()){
+ async function insertImage(file,linkedFiles=[],context=ctx.blockTarget()){
   if(state.saving)return ctx.toast('正式保存中，请稍后添加图片');
   try{
-   if(state.markdownFile){if(!await ctx.ensureAttachmentProject())return;context=imageInsertionContext();}
+   context=await attachmentTarget(context);if(!context)return;
    const args={name:file.name,base64:await fileToB64(file),document_id:context.docId,draft_id:context.draftId};
    if(file.name.toLowerCase().endsWith('.pdf')&&linkedFiles.length){
     if(linkedFiles.length!==1||!linkedFiles[0].name.toLowerCase().endsWith('.png'))throw Error('PDF 的备用预览只接受一张 PNG 文件');
@@ -349,19 +361,19 @@ function create(ctx){
   }catch(e){ctx.toast('图片插入失败：'+e.message);}
  }
 
- async function pasteNativeGraphic({fallbackFile=null,manual=false,mixed=false}={}){
+ async function pasteNativeGraphic({fallbackFile=null,target=null,mixed=false}={}){
   if(state.saving)return ctx.toast('正式保存过程中，请稍后粘贴图片');
-  if(state.markdownFile&&!await ctx.ensureAttachmentProject())return;
-  const context=imageInsertionContext();
+  let context;
   try{
+   context=await attachmentTarget(target||ctx.blockTarget());if(!context)return;
    if(mixed){
     const docClip=await api('/api/clipboard/document','POST',{text:null},{'X-Report-Studio-Clipboard':'user-action'});
-    const block=ctx.documentModel(context.md).map.at(context.bookmark.start);
-    const literal=block?.type==='code'&&block.start<context.bookmark.start&&block.end>context.bookmark.start&&!/^report-(?:figure|table|image-group)$/.test(block.token.lang||'');
+    const block=ctx.documentModel(context.md).map.at(context.start);
+    const literal=block?.type==='code'&&block.start<context.start&&block.end>context.start&&!/^report-(?:figure|table|image-group)$/.test(block.token.lang||'');
     if(literal&&!docClip.available)throw Error('普通代码块内只能粘贴文字，请先复制所需文本');
     if(docClip.available){
-     if(state.documentId!==context.docId||state.draftId!==context.draftId||state.md!==context.md||editor.selectionStart!==context.bookmark.start||editor.selectionEnd!==context.bookmark.end)throw Error('文稿或选区在粘贴期间变化，请重新操作');
-     if(literal){ctx.insertAtSelection(docClip.text,context.bookmark);return;}
+     if(!context.current()||editor.selectionStart!==context.start||editor.selectionEnd!==context.end)throw Error('文稿或选区在粘贴期间变化，请重新操作');
+     if(literal){ctx.insertAtSelection(docClip.text,context);return;}
      await objectClipboard.pasteRich(docClip);return;
     }
     mixed=false;
@@ -373,8 +385,8 @@ function create(ctx){
    if(!response.ok||!reply.ok)throw Error(reply.error||`HTTP ${response.status}`);
    addUploadedFigure(reply,context);
   }catch(error){
-   if(fallbackFile&&!mixed)await insertImage(fallbackFile,[],context);
-   else if(manual||!/没有可读取的|仅在 Windows/.test(error.message))ctx.toast('原生图形粘贴失败：'+error.message);
+   if(context&&fallbackFile&&!mixed)await insertImage(fallbackFile,[],context);
+   else if(target||!/没有可读取的|仅在 Windows/.test(error.message))ctx.toast('原生图形粘贴失败：'+error.message);
   }
  }
 

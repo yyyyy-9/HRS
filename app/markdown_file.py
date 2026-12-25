@@ -5,8 +5,8 @@ application data; HTTP callers use registered IDs, never arbitrary paths.
 """
 from file_io import write_json
 from pathlib import Path
-import json,re,uuid
-from project_workspace import SAFE_ID,is_link
+import re,uuid
+from project_workspace import LocationIndex,is_link
 from report_contract import analyze
 from object_clipboard import local_urls
 from project_commit import report_lock,commit_report_locked
@@ -54,18 +54,11 @@ def _source(path):
     return path.resolve(strict=True)
 
 
-class MarkdownFiles:
+class MarkdownFiles(LocationIndex):
     def __init__(self,workspace):
         self.root=Path(workspace)/'.markdown-files'
-        self.index=self.root/'index.json';self.mapping={}
-        if is_link(self.root) or is_link(self.index):raise ValueError('Markdown 位置索引不能是链接')
-        if self.index.exists():
-            data=json.loads(self.index.read_text('utf8'))
-            if data.get('version')!=1 or not isinstance(data.get('files'),dict):raise ValueError('Markdown 位置索引无效')
-            for identity,path in data['files'].items():
-                if not SAFE_ID.fullmatch(identity) or not isinstance(path,str) or not Path(path).is_absolute():
-                    raise ValueError('Markdown 位置索引含无效绑定')
-            self.mapping=data['files']
+        self.index=self.root/'index.json'
+        super().__init__(self.index,'files')
 
     def source(self,identity):
         return _source(self.mapping[identity])
@@ -84,14 +77,13 @@ class MarkdownFiles:
         require_text_only(text)
         for identity,old in self.mapping.items():
             if Path(old)==path:return identity
+        if self.problem and self.damaged is None:raise ValueError(self.problem)
         identity=uuid.uuid4().hex
         self.root.mkdir(parents=True,exist_ok=True)
         folder=self.root/identity;folder.mkdir()
         write_json(folder/'meta.json',{'template':'blank','theme':'brief','render_profile':'free',
             'render_options':new_options('free')})
-        updated={**self.mapping,identity:str(path)}
-        write_json(self.index,{'version':1,'files':updated})
-        self.mapping=updated
+        self.store({**self.mapping,identity:str(path)})
         return identity
 
     def save(self,identity,text,expected,*,warnings=None):

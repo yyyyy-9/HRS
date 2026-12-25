@@ -137,6 +137,11 @@ def validate_figure(obj: Any) -> dict[str, Any]:
             'src': obj['src'],
             'alt': obj.get('alt', ''),
         }
+        if 'displayWidth' in obj:
+            width = obj['displayWidth']
+            if type(width) is not int or not 10 <= width <= 100:
+                raise ContractError('图宽应为 10 到 100 的整数百分比')
+            result['displayWidth'] = width
         vector = obj.get('vectorSource')
         if vector is not None:
             matched = EMF_ASSET.fullmatch(vector)
@@ -194,7 +199,7 @@ def validate_figure(obj: Any) -> dict[str, Any]:
             result['rendition'] = dict(rendition)
         known_image_keys = {
             'schema', 'id', 'caption', 'kind', 'src', 'alt',
-            'vectorSource', 'rasterFallback', 'sourceAsset', 'rendition',
+            'vectorSource', 'rasterFallback', 'sourceAsset', 'rendition', 'displayWidth',
         }
         extras = {key: value for key, value in obj.items() if key not in known_image_keys}
         if extras:
@@ -226,6 +231,7 @@ def parse_image_group(source: str) -> dict[str, Any]:
     columns: int | None = None
     rows: int | None = None
     labels: bool | None = None
+    display_width: int | None = None
     for item in opening[1].split():
         if item.startswith('#') and oid is None:
             oid = item[1:]
@@ -233,6 +239,8 @@ def parse_image_group(source: str) -> dict[str, Any]:
             columns = int(item[-1])
         elif re.fullmatch(r'layout-nrow=[1-3]', item) and rows is None:
             rows = int(item[-1])
+        elif re.fullmatch(r'layout-width=(?:[1-9][0-9]|100)', item) and display_width is None:
+            display_width = int(item.split('=')[1])
         elif item in ('subfig-labels=on', 'subfig-labels=off') and labels is None:
             labels = item.endswith('on')
         else:
@@ -313,6 +321,7 @@ def parse_image_group(source: str) -> dict[str, Any]:
         'id': oid,
         'columns': columns,
         **({'rows': rows} if rows is not None else {}),
+        **({'displayWidth': display_width} if display_width is not None else {}),
         **({'showSubfigureLabels': labels} if labels is not None else {}),
         'caption': caption,
         'images': images,

@@ -14,6 +14,61 @@ function historyKey(event){
  return key==='z'?(event.shiftKey?1:-1):key==='y'?1:0;
 }
 
+// Keep native inputs and nested editors in charge of their own undo stacks.
+function documentHistoryKey(event,editor){
+ if(event.defaultPrevented||editor.view.compositionStarted)return 0;
+ const active=document.activeElement;
+ if(!editor.hasFocus()&&(active?.isContentEditable||active?.closest('input,textarea,select')))return 0;
+ return historyKey(event);
+}
+
+function initWorkspace(){
+ const group=document.querySelector('.tools-group'),more=document.getElementById('tool-overflow');
+ const actions=more.querySelector('.overflow-actions');
+ // Move the original controls, retaining their listeners, state and tab order.
+ const secondary=['[data-insert="code"]','#btn-paste-graphic','[data-insert="figure"]'].map(selector=>{
+  const button=group.querySelector(selector),slot=document.createComment('toolbar');
+  button.before(slot);return {button,slot};
+ });
+ function layout(){
+  const width=group.clientWidth,compact=width<1050;
+  group.classList.toggle('is-tight',width<900);
+  if(more.hidden===compact){
+   more.open=false;more.hidden=!compact;
+   for(const {button,slot} of secondary)if(compact)actions.append(button);else slot.after(button);
+  }
+  const max=group.scrollWidth-group.clientWidth;
+  group.classList.toggle('has-scroll-left',max>2&&group.scrollLeft>2);
+  group.classList.toggle('has-scroll-right',max>2&&group.scrollLeft<max-2);
+  if(more.open){
+   const r=more.getBoundingClientRect();
+   actions.style.left=Math.max(4,r.right-actions.offsetWidth)+'px';actions.style.top=r.bottom+3+'px';
+  }
+ }
+ more.addEventListener('toggle',layout);
+ more.addEventListener('keydown',e=>{if(e.key==='Escape'){more.open=false;more.querySelector('summary').focus();}});
+ document.addEventListener('click',e=>{if(!more.contains(e.target)||actions.contains(e.target))more.open=false;});
+ group.addEventListener('scroll',layout,{passive:true});
+ new ResizeObserver(layout).observe(group);layout();
+ const grip=document.getElementById('problems-resize'),panel=grip.parentElement;
+ let origin=0;
+ function resize(px){
+  const height=Math.max(60,Math.min(px,panel.parentElement.clientHeight*.45));
+  panel.style.setProperty('--check-height',height+'px');
+  panel.style.height=height+'px';
+ }
+ grip.onpointerdown=e=>{
+  if(e.button!==0)return;
+  origin=e.clientY+panel.offsetHeight;grip.setPointerCapture(e.pointerId);
+ };
+ grip.onpointermove=e=>{if(grip.hasPointerCapture(e.pointerId))resize(origin-e.clientY);};
+ grip.onkeydown=e=>{
+  if(!['ArrowUp','ArrowDown'].includes(e.key))return;
+  e.preventDefault();resize(panel.offsetHeight+(e.key==='ArrowUp'?20:-20));
+ };
+ grip.ondblclick=()=>{panel.style.removeProperty('--check-height');panel.style.removeProperty('height');};
+}
+
 function modalTextarea(container,label,text,height=230){
  const tip=document.createElement('p');tip.className='modal-help';tip.textContent=label;container.appendChild(tip);
  const ta=document.createElement('textarea');ta.value=text;ta.style.height=height+'px';container.appendChild(ta);return ta;
@@ -21,18 +76,9 @@ function modalTextarea(container,label,text,height=230){
 
 function initTopMenus(){
  const menus=[...document.querySelectorAll('details.top-menu')];
- const place=menu=>{
-  const list=menu.querySelector('.top-menu-list'),box=menu.querySelector('summary').getBoundingClientRect();
-  const width=list.offsetWidth||280;
-  const left=list.classList.contains('align-right')?box.right-width:box.left;
-  list.style.left=Math.max(8,Math.min(left,innerWidth-width-8))+'px';
-  list.style.top=(box.bottom+6)+'px';
- };
  for(const menu of menus){
   menu.addEventListener('toggle',()=>{
    if(!menu.open)return;
-   menus.forEach(other=>{if(other!==menu)other.open=false;});
-   place(menu);
    menu.querySelector('.menu-item:not([disabled])')?.focus({preventScroll:true});
   });
   menu.querySelectorAll('.menu-item').forEach(item=>item.addEventListener('click',()=>{menu.open=false;}));
@@ -47,25 +93,22 @@ function initTopMenus(){
   });
  }
  document.addEventListener('click',event=>{menus.forEach(menu=>{if(menu.open&&!menu.contains(event.target))menu.open=false;});});
- window.addEventListener('resize',()=>menus.forEach(menu=>{if(menu.open)place(menu);}));
 }
 
 function initToolPickers(){
- const pickers=[...document.querySelectorAll('details.tool-picker')];
+ const pickers=[...document.querySelectorAll('details[name="hrs-tool-picker"]')];
  for(const picker of pickers){
-  const menu=picker.querySelector('.tool-menu'),summary=picker.querySelector('summary');
-  summary.addEventListener('mousedown',event=>event.preventDefault());
-  picker.addEventListener('toggle',()=>{
-   if(!picker.open)return;
-   pickers.forEach(other=>{if(other!==picker)other.open=false;});
-   const box=summary.getBoundingClientRect(),width=menu.offsetWidth||220,height=menu.offsetHeight||160;
-   menu.style.left=Math.max(8,Math.min(box.left,innerWidth-width-8))+'px';
-   menu.style.top=Math.max(8,Math.min(innerHeight-height-8,box.bottom+5))+'px';
+  const summary=picker.querySelector('summary');
+  summary?.addEventListener('mousedown',event=>event.preventDefault());
+  picker.addEventListener('click',event=>{
+   if(event.target.closest('button')&&picker.contains(event.target))picker.open=false;
   });
-  menu.querySelectorAll('button').forEach(button=>button.addEventListener('click',()=>{picker.open=false;}));
-  picker.addEventListener('keydown',event=>{if(event.key==='Escape'&&picker.open){event.preventDefault();picker.open=false;summary.focus();}});
  }
  document.addEventListener('click',event=>{pickers.forEach(picker=>{if(picker.open&&!picker.contains(event.target))picker.open=false;});});
+ document.addEventListener('keydown',event=>{
+  if(event.key!=='Escape')return;
+  for(const picker of pickers)if(picker.open){event.preventDefault();picker.open=false;picker.querySelector('summary')?.focus();}
+ });
 }
 
 function create(ctx){
@@ -238,7 +281,7 @@ function create(ctx){
   if(!change)change=root.SourceMap.changedRange(from.md,target.md);
   const {start,end}=change;
   history.index+=direction;history.group=null;
-  ctx.setEditedSource(target.md);
+  ctx.setEditedSource(target.md,false,changes);
   sourceActions?.clear();
   sourceTimestamps.set(target.timestamps);
   ctx.setPendingTopicPosition(null);
@@ -264,7 +307,7 @@ function create(ctx){
 
  return {
   toast,exportToast,clearToast,getToastOwner:()=>toastOwner,status,resetSourceStatus,
-  modal,modalTextarea,initTopMenus,initToolPickers,
+  modal,modalTextarea,initTopMenus,initToolPickers,initWorkspace,documentHistoryKey,
   updateHistoryButtons,clearHistoryFeedback,resetHistory,recordHistory,
   commitSource,sourceHistoryInput,stepHistory,historyKey
  };

@@ -41,6 +41,7 @@ SCHEMAS = {
         'pitfalls': [
             'kind="image" 时 "alt" 可省略（默认为空字符串 ""），若提供须为不超过 300 字的字符串',
             'src 必须使用先存入工程 assets/ 的规范路径（如 assets/foo.png），禁止外部 https:// 链接',
+            'displayWidth 可省略，若提供则为 10 到 100 的整数百分比，Word 按模板排版',
             '不要在 caption 中手写“图 1”，编号由 HRS 自动派生',
         ],
     },
@@ -71,7 +72,7 @@ SCHEMAS = {
             ':::'
         ),
         'pitfalls': [
-            'layout-ncol 取值 1..4，可选 layout-nrow=1..3、subfig-labels=on/off',
+            'layout-ncol 取值 1..4，可选 layout-nrow=1..3、layout-width=10..100、subfig-labels=on/off',
             '最后一行非空单行文字即为整组总题注（最多 300 字），子图不支持独立 @fig 引用',
         ],
     },

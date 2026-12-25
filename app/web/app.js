@@ -9,7 +9,7 @@ const REQUIRED_SCRIPTS=['marked','Flow','ReportClone','ReportTableContent','Repo
 REQUIRED_SCRIPTS.push('ReportDocumentSearch','ReportSettings','ReportProfile','ReportTheme','ReportNotebook','ReportPreviewImages','ReportPreflight','ReportOperations','ReportPreviewCommit','ReportWordImport');
 REQUIRED_SCRIPTS.push('ReportFormulaEditor','ReportSections','ReportOutline','ReportSnippets','ReportViewControls','ReportTimestamps');
 REQUIRED_SCRIPTS.push('ReportEditorChrome','ReportMathTypeset','ReportTableCards','ReportFigureDialogs','ReportPreviewEditor','ReportPreviewNav','ReportCheckUI','ReportHTMLExporter','ReportProjectLifecycle','ReportReferences');
-REQUIRED_SCRIPTS.push('ReportDocumentHistory','ReportObjectNavigation');
+REQUIRED_SCRIPTS.push('ReportDocumentHistory','ReportObjectNavigation','ReportReferencePreview','ReportNavigationKeys','ReportPreviewFlow','ReportPreviewObjects');
 const missingScripts=REQUIRED_SCRIPTS.filter(name=>typeof window[name]==='undefined');
 if(missingScripts.length){
  const indicator=$('save-indicator');if(indicator){indicator.className='status error';indicator.textContent='本地静态依赖缺失';}
@@ -25,7 +25,12 @@ const state={projectPath:null,externalProject:false,md:'',savedMd:'',revision:nu
 state.renderProfile=ReportProfile.normalize();state.renderOptions=ReportProfile.normalizeOptions();
 state.colorTheme=ReportTheme.normalize();state.hasNumberPreference=false;
 
-let debounceDraft=null,debounceRender=null,mathRecords=new Map();
+const drafts=ReportProjectLifecycle.draftScheduler({
+ state,write:args=>api('/api/draft','POST',args),payload:draftPayload,accept:acceptTimestamps,
+ refresh:updateDirty,notify:msg=>toast(msg),composing:()=>editor.view.composing
+});
+const {queue:queueDraft,schedule:scheduleDraft,cancel:cancelDraftTimer,flush:finishDraftWrites}=drafts;
+let debounceRender=null,mathRecords=new Map();
 let positionMap=null,pipeTableIndex=[],referenceRecords=new WeakMap();
 let documentSearch=null,objectNav=null,documentHistory=null,previewImages=null,activeLinks=null,presentationWait=Promise.resolve();
 let renderedKey='',renderContext='',parsedDocument=null,topicFocus=null,pendingTopicPosition=null;
@@ -51,6 +56,11 @@ ReportListStyles.installMarked(marked);
 ReportEquations.installMarked(marked);
 ReportNotes.installMarked(marked);
 ReportNotes.bindNavigation(preview);
+const referencePreview=ReportReferencePreview.attach(preview,{
+ canOpen:()=>state.view!=='source'&&$('modal-layer').hidden&&!ReportDialogs.isOpen()&&!previewEditor?.isObjectEditing(),
+ canEdit:()=>state.view==='split'&&!state.saving,
+ onEditReference:anchor=>previewEditor.editReferenceInline(anchor)
+});
 ReportLinks.attach(document.body,{
  open:url=>api('/api/external/open','POST',{url},{'X-HRS-External-Link':'user-action'}),
  openPath:href=>api('/api/local-link/open','POST',{href,document_id:state.documentId},{'X-HRS-Project-Action':'user-action'}),
@@ -84,6 +94,7 @@ const objectClipboard=ReportObjectClipboard.attach(editor,{
 });
 const sourceActions=SourceActions.attach(editor,{copy:objectClipboard.copy,onError:msg=>toast(msg),replace:(from,to,text,kind)=>{if(!state.saving)replaceSourceRange(from,to,text,kind);}});
 
+let pendingImageTarget;
 const moduleHub={
  $,escapeHTML,freshID,state,history,editor,preview,indicator,operations,api,
  sourceProjection,sourceTimestamps,sourceActions,objectClipboard,cloneReport,
@@ -95,7 +106,7 @@ const moduleHub={
  setPendingTopicPosition:pos=>{pendingTopicPosition=pos;},
  getPresentationWait:()=>presentationWait,
  clearDeferredTimestamps:()=>{deferredTimestamps=null;},
- resetRenderTracking:()=>{state.rendering++;renderedKey=null;positionMap=null;lastTOC=[];},
+ resetRenderTracking:()=>{state.rendering++;renderedKey=null;positionMap=null;lastTOC=[];displayChanges.length=0;},
  clearRenderedKey:()=>{renderedKey='';},getRenderedKey:()=>renderedKey,
  setRenderState:({key,context})=>{renderedKey=key;renderContext=context;},
  toast:(...a)=>editorChrome.toast(...a),exportToast:(...a)=>editorChrome.exportToast(...a),
@@ -107,22 +118,30 @@ const moduleHub={
  resetHistory:()=>editorChrome.resetHistory(),
  commitSource:md=>editorChrome.commitSource(md),stepHistory:dir=>editorChrome.stepHistory(dir),
  historyKey:ev=>editorChrome.historyKey(ev),
- syncPreviewSelection:()=>previewEditor.syncPreviewSelection(),
+ insertCommand:type=>insertCommand(type),
+ syncPreviewSelection:mode=>previewEditor.syncPreviewSelection(mode),
+ blockTarget:range=>referenceCommands.blockTarget(range),
+ insertBlock:(...a)=>referenceCommands.insertBlock(...a),
+ pickImage:target=>{pendingImageTarget=target;$('file-image').click();},
  commitVisual:(...a)=>previewEditor.commitVisual(...a),
- commitFocusedVisual:()=>previewEditor.commitFocusedVisual(),
+ commitFocusedVisual:()=>{
+  if(!previewEditor.commitFocusedVisual())throw Error('请先确认或取消预览中的修改');
+  return true;
+ },
  maskInlineMath:(...a)=>mathTypeset.maskInlineMath(...a),
  replaceMathMarkers:(...a)=>mathTypeset.replaceMathMarkers(...a),
  editMath:(...a)=>mathTypeset.editMath(...a),
  mathCacheGeneration:()=>mathTypeset.getGeneration(),
  appendCaptionInline:(...a)=>tableCards.appendCaptionInline(...a),
- insertTableDialog:()=>tableCards.insertTableDialog(),
+ insertTableDialog:target=>tableCards.insertTableDialog(target),
  editStructuredTable:(...a)=>tableCards.editStructuredTable(...a),
  convertTableFormat:(...a)=>tableCards.convertTableFormat(...a),
  figureDefault:(...a)=>figureDialogs.figureDefault(...a),
  figureSnippet:(...a)=>figureDialogs.figureSnippet(...a),
- insertFigureDialog:()=>figureDialogs.insertFigureDialog(),
+ insertFigureDialog:target=>figureDialogs.insertFigureDialog(target),
+ pasteGraphic:target=>figureDialogs.pasteNativeGraphic({target}),
  editFigure:(...a)=>figureDialogs.editFigure(...a),
- insertGroup:()=>figureDialogs.insertGroup(),
+ insertGroup:target=>figureDialogs.insertGroup(target),
  editGroup:(...a)=>figureDialogs.editGroup(...a),
  editDiagram:(...a)=>figureDialogs.editDiagram(...a),
  preflightCurrent:(...a)=>checkUI.preflightCurrent(...a),
@@ -140,7 +159,7 @@ const moduleHub={
  editBlockSource:(...a)=>referenceCommands.editBlockSource(...a),
  syncRenderControls,syncTimestamps,acceptTimestamps,setColorTheme,persistPresentation,
  updateDirty,clearTimers,scheduleRender,cancelRenderTimer:()=>clearTimeout(debounceRender),
- queueDraft,scheduleDraft,cancelDraftTimer:()=>clearTimeout(debounceDraft),finishDraftWrites,
+ queueDraft,scheduleDraft,cancelDraftTimer,finishDraftWrites,
  setEditedSource,refreshEditedSource,changed,applySourceChanges,replaceSourceRange,
  switchView,documentModel,focusTopic,currentTopic,syncTopics,contentOptionsKey,documentViewKey,
  previewViewportAnchor:()=>previewNav.previewViewportAnchor(),restorePreviewViewport:a=>previewNav.restorePreviewViewport(a),clearDocumentRenderCaches,
@@ -151,14 +170,14 @@ const moduleHub={
 const MODULE_CONTRACTS=Object.freeze({
  editorChrome:Object.freeze(['$','api','changed','clearPreviewEdit','commitFocusedVisual','documentModel','editor','escapeHTML','focusTopic','getTopicFocus','history','indicator','operations','queuePreviewEdit','refreshEditedSource','setEditedSource','setPendingTopicPosition','sourceActions','sourceProjection','sourceTimestamps','state','syncTimestamps','syncTopics']),
  mathTypeset:Object.freeze(['changed','currentBlockRange','editor','escapeHTML','freshID','getMathRecords','getPositionMap','modal','render','scheduleRender','state','toast']),
- tableCards:Object.freeze(['cancelRenderTimer','changed','commitFocusedVisual','commitSource','currentBlockRange','escapeHTML','freshID','getActiveLinks','insertAtSelection','maskInlineMath','modal','operations','preview','render','replaceMathMarkers','replaceSourceRange','scheduleRender','state','toast']),
- figureDialogs:Object.freeze(['$','api','appendCaptionInline','changed','cloneReport','commitFocusedVisual','commitSource','currentBlockRange','documentModel','editor','ensureAttachmentProject','freshID','insertAtSelection','modal','modalTextarea','objectClipboard','render','replaceInBlock','scheduleRender','state','toast']),
- previewEditor:Object.freeze(['$','applySourceChanges','cancelRenderTimer','changed','clearRenderedKey','convertTableFormat','currentBlockRange','currentSourceMap','editBlockSource','editDiagram','editFigure','editGroup','editMath','editReference','editStructuredTable','editor','escapeHTML','freshID','getPositionMap','getReferenceRecords','highlightColors','historyKey','insertAtSelection','locatePreview','locateRange','objectClipboard','preview','rebaseDisplayedRange','render','scheduleRender','selectPreviewObject','sourceActions','state','stepHistory','toast','updateDirty']),
+ tableCards:Object.freeze(['cancelRenderTimer','changed','commitFocusedVisual','commitSource','currentBlockRange','escapeHTML','freshID','getActiveLinks','insertBlock','maskInlineMath','modal','operations','preview','render','replaceMathMarkers','replaceSourceRange','scheduleRender','state','toast']),
+ figureDialogs:Object.freeze(['$','api','appendCaptionInline','changed','blockTarget','cloneReport','currentBlockRange','documentModel','editor','ensureAttachmentProject','freshID','insertAtSelection','insertBlock','modal','modalTextarea','objectClipboard','render','replaceInBlock','scheduleRender','state','toast']),
+ previewEditor:Object.freeze(['$','getMathRecords','documentModel','applySourceChanges','cancelRenderTimer','clearRenderedKey','convertTableFormat','currentBlockRange','currentSourceMap','editBlockSource','editDiagram','editFigure','editGroup','editMath','editReference','editStructuredTable','editor','escapeHTML','freshID','getPositionMap','getReferenceRecords','highlightColors','historyKey','insertAtSelection','insertCommand','locatePreview','locateRange','objectClipboard','preview','rebaseDisplayedRange','render','scheduleRender','selectPreviewObject','sourceActions','sourceProjection','state','stepHistory','toast','updateDirty']),
  previewNav:Object.freeze(['$','commitFocusedVisual','currentBlockRange','currentSourceMap','currentTopic','documentModel','editor','focusTopic','getOutlineView','getPositionMap','getPreviewImages','getTopicFocus','history','operations','preview','render','scheduleRender','sourceProjection','state','switchView','toast']),
  checkUI:Object.freeze(['$','api','applySourceChanges','clearToast','commitFocusedVisual','commitSource','currentSourceMap','documentModel','getToastOwner','locateRange','operations','render','resetSourceStatus','state','toast']),
  htmlExporter:Object.freeze(['$','api','buildDocumentView','commitFocusedVisual','commitSource','documentModel','documentViewKey','ensureProjectForExport','escapeHTML','exportToast','finishDraftWrites','getPositionMap','getPresentationWait','getRenderedKey','getTopicFocus','modal','preflightCurrent','preview','render','scheduleDocumentCheck','sourceTimestamps','state','status','stylesheets','toast','updateDirty','validateCurrent']),
  projectLifecycle:Object.freeze(['$','acceptTimestamps','api','cancelDraftTimer','cancelRenderTimer','changed','clearDeferredTimestamps','clearDocumentRenderCaches','clearHistoryFeedback','clearPreviewEdit','clearPreviewHighlight','clearTimers','clearToast','closeDocumentCheck','commitFocusedVisual','commitSource','contentOptionsKey','currentTopic','documentModel','documentViewKey','editor','exportRequest','figureDefault','figureSnippet','finishDraftWrites','focusTopic','freshID','getDocumentSearch','getPositionMap','getPresentationWait','getPreviewImages','getScrollFollow','getTopicFocus','history','markCheckPending','mathCacheGeneration','modal','objectClipboard','operations','persistPresentation','preview','previewViewportAnchor','queueDraft','refreshDocumentCheck','render','resetHeadingAcceptance','resetHistory','resetRenderTracking','resetSourceStatus','restorePreviewViewport','scheduleDocumentCheck','scheduleDraft','setColorTheme','setPendingTopicPosition','setRenderState','sourceProjection','sourceTimestamps','state','status','switchView','syncRenderControls','toast','updateDirty','updateHistoryButtons','urlColorTheme','validateCurrent']),
- referenceCommands:Object.freeze(['$','api','appendCaptionInline','applySourceChanges','changed','commitFocusedVisual','commitSource','commitVisual','currentBlockRange','currentSourceMap','currentTopic','documentModel','editDiagram','editFigure','editGroup','editStructuredTable','editor','figureDefault','finishDraftWrites','freshID','getPositionMap','getReferenceRecords','getScrollFollow','highlightColors','insertFigureDialog','insertGroup','insertTableDialog','modal','modalTextarea','preview','render','replaceInBlock','replaceSourceRange','scheduleRender','state','switchView','syncPreviewSelection','toast'])
+ referenceCommands:Object.freeze(['$','api','appendCaptionInline','applySourceChanges','changed','commitFocusedVisual','commitSource','commitVisual','currentBlockRange','currentSourceMap','currentTopic','documentModel','editDiagram','editFigure','editGroup','editStructuredTable','editor','figureDefault','finishDraftWrites','freshID','getPositionMap','getReferenceRecords','getScrollFollow','highlightColors','insertFigureDialog','insertGroup','insertTableDialog','modal','modalTextarea','pasteGraphic','pickImage','preview','render','replaceInBlock','replaceSourceRange','scheduleRender','state','switchView','syncPreviewSelection','toast'])
 });
 function bindContext(name){
  const keys=MODULE_CONTRACTS[name],slice=Object.create(null);
@@ -184,19 +203,24 @@ referenceCommands=ReportReferences.create(bindContext('referenceCommands'));
 const numberObjects=(...a)=>referenceCommands.numberObjects(...a);
 const insertSectionReference=()=>referenceCommands.insertSectionReference();
 const insertObjectReference=()=>referenceCommands.insertObjectReference();
-const insertCommand=type=>referenceCommands.insertCommand(type);
+const insertCommand=type=>previewEditor.toolbar(type,()=>referenceCommands.insertCommand(type));
 window.ReportObjectNumbering={apply:numberObjects};
 
 function syncRenderControls(){
  document.body.dataset.renderProfile=state.renderProfile;const free=state.renderProfile==='free';$('number-display-options').hidden=false;
  for(const [control,option] of RENDER_CONTROLS){const field=$(control);field.checked=(!free&&['show_heading_numbers','show_object_numbers'].includes(option))||state.renderOptions[option];operations.setDisabled(field,!free&&['show_heading_numbers','show_object_numbers'].includes(option));}
 }
-function timestampEditing(){return !!state.visualFocused||previewEditor.isCaptionEditing()||editor.view.composing;}
+function timestampEditing(){return !!state.visualFocused||previewEditor.isObjectEditing()||editor.view.composing;}
 function syncTimestamps({preserveScroll=false}={}){
  if(timestampEditing())return;
  if(deferredTimestamps){if(deferredTimestamps.source===state.md)sourceTimestamps.set(deferredTimestamps.value);deferredTimestamps=null;}
  const anchor=preserveScroll&&positionMap?.source===state.md?previewNav.previewViewportAnchor():null;
- sourceTimestamps.show(state.renderOptions.show_timestamps);if(state.view!=='source')ReportTimestamps.paint(preview,sourceTimestamps.snapshot,state.renderOptions.show_timestamps);
+ const visible=state.renderOptions.show_timestamps;
+ sourceTimestamps.show(visible);
+ if(state.view!=='source'){
+  if(visible)ReportTimestamps.paint(preview,sourceTimestamps.snapshot,true);
+  else preview.dataset.hrsShowTimestamps='0';
+ }
  if(anchor)previewNav.restorePreviewViewport(anchor);
 }
 function acceptTimestamps(value,source){
@@ -218,38 +242,26 @@ function persistPresentation(changes,onApplied=async()=>{}){
  }finally{release();syncRenderControls();}})();
  presentationWait=task.catch(()=>{});return task;
 }
+function draftPayload(){
+ return {draft_id:state.draftId,document_id:state.documentId,template:state.template,base_revision:state.revision,seq:++state.draftSeq,markdown:state.md,render_profile:state.renderProfile,render_options:state.renderOptions,color_theme:state.colorTheme,...sourceTimestamps.payload()};
+}
 function updateDirty(){
  state.dirty=state.md!==state.savedMd;
  documentHistory?.sync();
  if(state.draftError){editorChrome.status('error','草稿备份失败 · 请重试或手动保存');return;}
  if(state.exiting){editorChrome.status('','正在备份草稿并退出…');return;}
  if(state.saving){editorChrome.status('','正在保存正式文档…');return;}
- if(state.dirty){editorChrome.status('draft',state.draftSnapshot?.markdown===state.md?'未正式保存 · 草稿已备份':'未正式保存 · 草稿备份中…');return;}
+ if(state.dirty){editorChrome.status('draft',state.draftSnapshot?.markdown===state.md?'未正式保存 · 草稿已备份':drafts.writing()?'未正式保存 · 草稿备份中…':'未正式保存 · 等待备份');return;}
  editorChrome.status('saved',state.documentId==='new'?'新文档 · 尚未创建正式文件':'已保存');
 }
-function clearTimers(){clearTimeout(debounceDraft);clearTimeout(debounceRender);}
+function clearTimers(){cancelDraftTimer();clearTimeout(debounceRender);}
 function countLines(text){let count=1,pos=-1;while((pos=text.indexOf('\n',pos+1))>=0)count++;return count;}
 function updateStats(){$('source-stats').textContent=state.md.length.toLocaleString()+' 字符 · '+countLines(state.md)+' 行';}
 function scheduleRender(){clearTimeout(debounceRender);debounceRender=setTimeout(()=>{render().catch(e=>toast('预览失败：'+e.message));},200);}
-function needsDraft(){return state.dirty||state.draftSeq>0&&state.draftSnapshot?.markdown!==state.md;}
-function queueDraft(){
- if(!needsDraft()||state.saving)return state.draftQueue;
- const args={draft_id:state.draftId,document_id:state.documentId,template:state.template,base_revision:state.revision,seq:++state.draftSeq,markdown:state.md,render_profile:state.renderProfile,render_options:state.renderOptions,color_theme:state.colorTheme,...sourceTimestamps.payload()};
- const session=state.session;
- state.draftQueue=state.draftQueue.catch(()=>{}).then(()=>api('/api/draft','POST',args))
-  .then(reply=>{if(session===state.session){
-   if(reply.accepted&&reply.seq===args.seq&&args.draft_id===state.draftId){state.draftSnapshot={...args,block_timestamps:reply.block_timestamps,markdown_sha256:reply.markdown_sha256};acceptTimestamps(reply.block_timestamps,args.markdown);}
-   state.draftError=false;updateDirty();if(args.markdown!==state.md)scheduleDraft();
-  }})
-  .catch(e=>{if(session===state.session){state.draftError=true;updateDirty();toast('恢复草稿保存失败：'+e.message);}});
- return state.draftQueue;
-}
-function scheduleDraft(){clearTimeout(debounceDraft);if(needsDraft())debounceDraft=setTimeout(()=>queueDraft(),1150);}
-async function finishDraftWrites(){clearTimeout(debounceDraft);if(needsDraft())await queueDraft();await state.draftQueue;if(state.draftError)throw Error('草稿备份失败；可以重试手动保存，但请勿在修复前直接关闭页面');}
 async function prepareWindowExit(){
  await presentationWait;
  if(state.saving||operations.busy){toast('请等待当前操作完成后再退出');return false;}
- editorChrome.commitSource();previewEditor.commitFocusedVisual();
+ editorChrome.commitSource();if(!previewEditor.commitFocusedVisual())return false;
  const snapshot=state.md,session=state.session,flush=finishDraftWrites();
  const release=operations.acquire({nodes:document.querySelectorAll('button'),editing:true});
  state.exiting=true;state.saving=true;updateDirty();
@@ -264,8 +276,8 @@ async function saveDraftAndExit(){
  if(window.HRSHost){window.HRSHost.requestClose();return;}
  if(await prepareWindowExit())window.location.replace('about:blank');
 }
-function setEditedSource(md,fromEditor=false){
- displayChanges.push({before:state.md,after:md});if(displayChanges.length>120)displayChanges.shift();
+function setEditedSource(md,fromEditor=false,mapping=null){
+ displayChanges.push({before:state.md,after:md,mapping});if(displayChanges.length>120)displayChanges.shift();
  state.md=md;if(!fromEditor)editor.value=md;
  editorChrome.clearHistoryFeedback();checkUI.scheduleDocumentCheck();previewNav.clearPreviewHighlight();previewNav.clearPreviewEdit();previewNav.suspendScrollFollow();
  state.draftError=false;
@@ -273,7 +285,7 @@ function setEditedSource(md,fromEditor=false){
 function refreshEditedSource(){documentSearch?.refresh();updateDirty();updateStats();scheduleRender();scheduleDraft();}
 function changed(md,kind='command',fromEditor=false,edit){
  if(md===state.md)return;
- setEditedSource(md,fromEditor);
+ setEditedSource(md,fromEditor,edit?.changes);
  if(fromEditor&&editor.hasFocus()&&topicFocus)pendingTopicPosition=editor.selectionStart;
  editorChrome.recordHistory(kind,edit);refreshEditedSource();
 }
@@ -442,10 +454,18 @@ async function buildDocumentView(source,{focus=null,isCurrent=()=>true,reuse=new
     if(sibling?.type==='paragraph'&&ReportPipeTables.parseCaption(sibling.raw.trim())){finish=sibling.end;pipeCaptionConsumed=sibling.index;}
     const tableSource=source.slice(pos,finish);
     try{
-     const parsed=ReportPipeTables.parseRaw(tableSource);
-     inner=document.createElement('div');const node=ReportTableCards.attachTableCard(tableCards.renderTableObject(parsed.model),tableSource,'gfm-pipe');node.dataset.pipeTable='1';
-     if(!parsed.id)delete node.dataset.tableId;
-     inner.append(node);block.dataset.pipeTable='1';block.dataset.end=String(finish);block._sourceRaw=tableSource;block._pipeModel=parsed;
+     const entry=displayCatalog.byRecord.get(id);
+     const old=ReportPreviewCommit.reuseTable(reuse.get(id),entry,tableSource);
+     const parsed=old?old._pipeModel:ReportPipeTables.parseRaw(tableSource);
+     block.dataset.pipeTable='1';block.dataset.end=String(finish);block._sourceRaw=tableSource;
+     block._pipeModel=parsed;block._tableLabel=entry?.valid&&!entry.duplicate?entry.label:null;
+     if(old)block._reuseExisting=old;
+     else{
+      inner=document.createElement('div');
+      const node=ReportTableCards.attachTableCard(tableCards.renderTableObject(parsed.model),tableSource,'gfm-pipe');
+      if(!parsed.id)delete node.dataset.tableId;
+      node.dataset.pipeTable='1';inner.append(node);
+     }
      if(parsed.id)nextMap.setObjectId(record,parsed.id);
      nextPipeIndex.push({id:parsed.id,caption:parsed.caption,start:pos,end:finish});
     }catch(error){state.renderErrors.push('Markdown 表格：'+error.message);inner=document.createElement('div');inner.className='diagram-error';inner.textContent='Markdown 表格格式错误：'+error.message;}
@@ -457,7 +477,7 @@ async function buildDocumentView(source,{focus=null,isCurrent=()=>true,reuse=new
     if(gap&&state.renderProfile==='free'&&state.renderOptions.preserve_blank_lines){const spacer=document.createElement('div');spacer.className='hrs-blank-space';spacer.setAttribute('aria-hidden','true');spacer.style.setProperty('--hrs-blank-lines',gap.lines);frag.append(spacer);}
     continue;
    }else inner=markedBlock(token,pos,block._sourceRaw);
-   while(inner.firstChild)block.appendChild(inner.firstChild);
+   while(inner?.firstChild)block.appendChild(inner.firstChild);
    if(['list','blockquote','hrsStyledList'].includes(record.type)){
     const inputs=[...block.querySelectorAll('li > input[type="checkbox"],li > p > input[type="checkbox"]')];
     if(inputs.length){
@@ -502,7 +522,7 @@ async function buildDocumentView(source,{focus=null,isCurrent=()=>true,reuse=new
   staged.querySelectorAll('.report-table-wrap').forEach(ReportObjectCatalog.tableHeading);
   ReportLinks.decorate(staged);
   if(!editable){
-   staged.querySelectorAll('.chart-note,[data-table-convert]').forEach(node=>node.remove());
+   staged.querySelectorAll('.chart-note,[data-table-edit],[data-table-convert]').forEach(node=>node.remove());
    staged.querySelectorAll('.report-figure-wrap,.report-table-wrap,.mermaid-card,.markdown-math').forEach(node=>node.removeAttribute('title'));
   }
   previewImages?.prepare(staged);
@@ -522,7 +542,7 @@ function updateOutline(model,profile){
  objectNav?.update(model,currentTopic(model));
 }
 async function render(){
- if(state.visualFocused||previewEditor.isCaptionEditing())return;
+ if(state.visualFocused||previewEditor.isObjectEditing())return;
  const began=performance.now();clearTimeout(debounceRender);
  const sourceSnapshot=state.md,model=documentModel(sourceSnapshot),topic=currentTopic(model),run=++state.rendering;
  if(state.view==='source'){
@@ -532,12 +552,12 @@ async function render(){
   $('bottom-right').textContent='源码视图 · 预览按需更新';return;
  }
  const options=state.renderOptions,optionsKey=contentOptionsKey(),key=documentViewKey(topic,optionsKey);
- if(renderedKey===key&&positionMap?.source===sourceSnapshot){syncTopics(model);syncTimestamps();previewNav.showHistoryPreview();previewNav.followPreviewEdit();return;}
+ if(renderedKey===key&&positionMap?.source===sourceSnapshot){syncTopics(model);syncTimestamps();outlineView?.syncActive?.();previewNav.showHistoryPreview();previewNav.followPreviewEdit();return;}
  documentSearch?.invalidate();previewNav.suspendScrollFollow();
  const context=JSON.stringify([state.view,state.renderProfile,optionsKey,state.documentId,state.draftId,state.session,mathTypeset.getGeneration(),topic?.key]);
  const reuse=ReportPreviewCommit.reusable(preview,model,positionMap,context===renderContext);
  const session=state.session,mode=state.view,profile=state.renderProfile;
- const isCurrent=()=>run===state.rendering&&session===state.session&&sourceSnapshot===state.md&&mode===state.view&&profile===state.renderProfile&&(options===state.renderOptions||optionsKey===contentOptionsKey())&&!state.visualFocused&&!previewEditor.isCaptionEditing();
+ const isCurrent=()=>run===state.rendering&&session===state.session&&sourceSnapshot===state.md&&mode===state.view&&profile===state.renderProfile&&(options===state.renderOptions||optionsKey===contentOptionsKey())&&!state.visualFocused&&!previewEditor.isObjectEditing();
  const view=await buildDocumentView(sourceSnapshot,{focus:topic?.key,isCurrent,reuse,reuseMath:context===renderContext});
  if(!view||!isCurrent())return;
  const anchor=previewNav.previewViewportAnchor(),staged=view.article;
@@ -545,23 +565,39 @@ async function render(){
  preview.dataset.hrsRenderProfile=staged.dataset.hrsRenderProfile;preview.dataset.hrsShowObjectNumbers=staged.dataset.hrsShowObjectNumbers;preview.dataset.hrsShowEquationNumbers=staged.dataset.hrsShowEquationNumbers;
  positionMap=view.map;pipeTableIndex=view.pipe;referenceRecords=view.references;mathRecords=view.math;state.renderErrors=view.errors;
  renderedKey=key;updateOutline(view.model,view.profile);syncTopics(view.model);updateStats();previewEditor.prepareVisualBlocks();syncTimestamps();previewNav.refreshViewControls();previewNav.restorePreviewViewport(anchor);
+ outlineView?.syncActive?.();
  previewNav.showHistoryPreview();previewNav.followPreviewEdit();previewImages?.committed();
  $('bottom-right').title=view.profile.diagnostics.map(d=>d.message).join('；');
- $('bottom-right').textContent=state.renderErrors.length?'⚠ '+state.renderErrors.length+' 处需要处理':view.profile.diagnostics.length?'⚠ '+view.profile.diagnostics.length+' 项工程输出提醒（文档检查可查看）':'离线渲染 · 无 CDN · '+preview.querySelectorAll('svg').length+' 个 SVG';
+ $('bottom-right').textContent=state.renderErrors.length?'⚠ '+state.renderErrors.length+' 处需要处理':view.profile.diagnostics.length?'⚠ '+view.profile.diagnostics.length+' 项工程输出提醒（文档检查可查看）':'离线渲染 · '+view.profile.headings.length+' 个标题 · '+view.math.size+' 处公式';
  $('preview-hint').textContent=state.view==='reading'?(topic?'只读 · 当前专题：'+topic.title:'只读阅读；图表可查看，引用可跳转'):topic?'当前专题：'+topic.title:'单击定位源码；双击正文或对象编辑';
  $('follow-scroll').closest('label').hidden=state.view!=='split';documentSearch?.refresh();
  preview._hrsRenderStats={...reused,milliseconds:performance.now()-began};
 }
+async function locateOutlineHeading(heading,source){
+ if(!previewEditor.commitFocusedVisual())return;
+ let target=heading;
+ if(source!==state.md){
+  const session=state.session,snapshot=state.md;
+  await render();
+  if(session!==state.session||snapshot!==state.md)throw Error('文稿已变化，请重新点击章节');
+  // Outline numbers, generated DOM ids and even heading text can repeat or move.
+  const {start}=rebaseDisplayedRange(source,heading,source.slice(heading.start,heading.end),true);
+  target=lastTOC.find(h=>h.start===start&&h.level===heading.level);
+  if(!target||state.view!=='source'&&positionMap?.source!==snapshot)throw Error('目录已更新，请重新点击章节');
+ }
+ outlineView?.selectClicked?.(target.start);
+ return previewNav.locateRange(target,{origin:'toc'});
+}
 function buildTOC(headings){
  const toc=$('toc');
- if(!outlineView)outlineView=ReportOutline.attach(toc,{locate:heading=>previewNav.locateRange(heading,{origin:'toc'}),move:moveOutlineSection,editable:()=>state.view!=='reading',onError:error=>toast(error.message)});
+ if(!outlineView)outlineView=ReportOutline.attach(toc,{locate:locateOutlineHeading,move:moveOutlineSection,editable:()=>state.view!=='reading',onError:error=>toast(error.message),preview,scroller:preview.closest('.page-scroll'),sourceEditor:editor,getView:()=>state.view,followEnabled:()=>$('follow-scroll').checked});
  outlineView.render(headings,{source:state.md,sections:ReportSections.index(state.md,currentSourceMap()),documentKey:String(state.session)});
  if(!headings.length)toc.textContent='尚无 Markdown 标题';
 }
 async function moveOutlineSection(intent){
  if(state.view==='reading')return;
  if(state.saving)throw Error('正在保存，请稍后移动章节');
- previewEditor.commitFocusedVisual();if(state.md!==intent.source)throw Error('文稿已变化，请重新拖动');
+ if(!previewEditor.commitFocusedVisual())return;if(state.md!==intent.source)throw Error('文稿已变化，请重新拖动');
  const model=documentModel(state.md),sections=ReportSections.index(state.md,model.map),topic=currentTopic(model);
  for(const start of [intent.from,intent.target]){
   const section=sections.find(item=>item.start===start);if(!section)throw Error('标题位置已变化');
@@ -573,15 +609,26 @@ async function moveOutlineSection(intent){
 }
 
 function currentSourceMap(){return positionMap?.source===state.md?positionMap:documentModel(state.md).map;}
-function rebaseDisplayedRange(snapshot,range,raw){
+function rebaseDisplayedRange(snapshot,range,raw,requireMapping=false){
  if(snapshot===state.md)return SourceMap.assertRange(state.md,range,raw,snapshot);
+ SourceMap.assertRange(snapshot,range,raw,snapshot);
+ const stale='原位置已变化，请在刷新后重新选择';
  let index=-1;for(let i=displayChanges.length-1;i>=0;i--)if(displayChanges[i].before===snapshot){index=i;break;}
  let next={...range},current=snapshot;
  if(index>=0)for(const change of displayChanges.slice(index)){
   if(change.before!==current)break;
-  next=SourceMap.rebaseUnchanged(change.after,current,next,raw);current=change.after;
+  // Clicked objects and headings need exact occurrence identity. Prose selection
+  // also supports whole-buffer replacement with an unchanged prefix/suffix.
+  if(requireMapping){
+   if(!change.mapping)throw Error(stale);
+   const start=change.mapping.mapPos(next.start,1),end=change.mapping.mapPos(next.end,-1);
+   if(start>end||change.after.slice(start,end)!==raw)throw Error(stale);
+   next={start,end};
+  }else next=SourceMap.rebaseUnchanged(change.after,current,next,raw);
+  current=change.after;
   if(current===state.md)return next;
  }
+ if(requireMapping)throw Error(stale);
  return SourceMap.rebaseUnchanged(state.md,current,next,raw);
 }
 function currentBlockRange(block,map=null){
@@ -602,17 +649,24 @@ async function replaceInBlock(block,modifier){
 }
 
 function toggleSidebar(force){
- state.sidebarCollapsed=typeof force==='boolean'?force:!state.sidebarCollapsed;
- document.querySelector('.shell')?.classList.toggle('sidebar-collapsed',state.sidebarCollapsed);
- const btn=$('btn-toggle-sidebar');
- if(btn){btn.setAttribute('aria-expanded',String(!state.sidebarCollapsed));btn.textContent=state.sidebarCollapsed?'展开侧栏':'侧栏';}
- previewNav.refreshViewControls();editor.requestMeasure();
+ const next=typeof force==='boolean'?force:!state.sidebarCollapsed;
+ const apply=()=>{
+  state.sidebarCollapsed=next;
+  document.querySelector('.shell')?.classList.toggle('sidebar-collapsed',state.sidebarCollapsed);
+  const btn=$('btn-toggle-sidebar');
+  if(btn){btn.setAttribute('aria-expanded',String(!state.sidebarCollapsed));btn.textContent=state.sidebarCollapsed?'展开侧栏':'侧栏';}
+ };
+ if(next===state.sidebarCollapsed){apply();if(!state.sidebarCollapsed)outlineView?.ensureActiveVisible?.();return;}
+ previewNav.layoutChange(apply,{source:state.view==='source'});
+ previewNav.refreshViewControls();
+ outlineView?.syncActive?.();
+ if(!state.sidebarCollapsed)outlineView?.ensureActiveVisible?.();
 }
 function switchView(view){
  if(!['split','source','reading'].includes(view))return;
  previewNav.clearPreviewEdit();previewNav.suspendScrollFollow();
- if(state.visualFocused)previewEditor.commitFocusedVisual();
- editorChrome.clearHistoryFeedback();state.view=view;editorChrome.updateHistoryButtons();
+ if(!previewEditor.commitFocusedVisual())return;
+ referencePreview.hide();editorChrome.clearHistoryFeedback();state.view=view;editorChrome.updateHistoryButtons();
  $('edit-layout').className='edit-layout '+view;
  document.querySelectorAll('.view-mode').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
  editor.requestMeasure();return render();
@@ -636,13 +690,13 @@ function init(){
  window.addEventListener('beforeunload',e=>{
   if(state.exitReady)return;
   editorChrome.commitSource();previewEditor.commitFocusedVisual();
-  if(state.dirty||state.visualPending||state.saving){clearTimeout(debounceDraft);queueDraft();e.preventDefault();e.returnValue='';}
+  if(state.dirty||state.visualPending||state.saving||previewEditor.isObjectEditing()){cancelDraftTimer();queueDraft();e.preventDefault();e.returnValue='';}
  });
- document.addEventListener('visibilitychange',()=>{if(document.hidden){editorChrome.commitSource();previewEditor.commitFocusedVisual();clearTimeout(debounceDraft);queueDraft();}});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){editorChrome.commitSource();previewEditor.commitFocusedVisual();cancelDraftTimer();queueDraft();}});
  window.addEventListener('pagehide',()=>{
   if(state.exitReady){portableWindow?.leave(null);return;}
   editorChrome.commitSource();previewEditor.commitFocusedVisual();
-  const payload=needsDraft()&&!state.saving&&state.draftId?{draft_id:state.draftId,document_id:state.documentId,template:state.template,base_revision:state.revision,seq:++state.draftSeq,markdown:state.md,render_profile:state.renderProfile,render_options:state.renderOptions,color_theme:state.colorTheme,...sourceTimestamps.payload()}:null;
+  const payload=drafts.needed()&&!state.saving&&state.draftId?draftPayload():null;
   if(portableWindow?.leave(payload,state.draftSnapshot))return;
   if(!payload)return;
   try{navigator.sendBeacon('/api/draft',new Blob([JSON.stringify(payload)],{type:'application/json'}));}catch{}
@@ -654,33 +708,17 @@ function init(){
  editor.view.contentDOM.addEventListener('beforeinput',event=>{const direction=event.inputType==='historyUndo'?-1:event.inputType==='historyRedo'?1:0;if(!direction)return;event.preventDefault();editorChrome.stepHistory(direction);});
  editor.addEventListener('keydown',e=>{if(e.key==='Tab'&&!e.isComposing&&!editor.view.compositionStarted){e.preventDefault();const top=editor.scrollTop,left=editor.scrollLeft;replaceSourceRange(editor.selectionStart,editor.selectionEnd,'    ','insert');editor.scrollTop=top;editor.scrollLeft=left;}});
  document.querySelectorAll('[data-view]').forEach(btn=>btn.addEventListener('click',()=>switchView(btn.dataset.view)));
- document.querySelectorAll('[data-insert]').forEach(btn=>{
-  btn.addEventListener('mousedown',ev=>{previewEditor.syncPreviewSelection();ev.preventDefault();});
-  btn.addEventListener('click',()=>{insertCommand(btn.dataset.insert);if(btn.closest('#heading-picker'))$('heading-picker').open=false;if(btn.closest('#list-picker'))$('list-picker').open=false;});
+ document.querySelectorAll('[data-insert],[data-list-style]').forEach(btn=>{
+  btn.addEventListener('mousedown',ev=>ev.preventDefault());
+  btn.addEventListener('click',()=>insertCommand(btn.dataset.insert||'list-'+btn.dataset.listStyle));
  });
- document.querySelectorAll('[data-list-style]').forEach(btn=>{btn.addEventListener('mousedown',e=>e.preventDefault());btn.addEventListener('click',()=>{referenceCommands.insertStyledList(btn.dataset.listStyle);$('list-picker').open=false;});});
- const highlighter=$('highlight-picker'),highMenu=highlighter.querySelector('.highlight-menu'),clear=highMenu.querySelector('[data-highlight-color="clear"]');
+ const highMenu=$('highlight-picker').querySelector('.highlight-menu'),clear=highMenu.querySelector('[data-highlight-color="clear"]');
  for(const choice of ReportSettings.highlights.choices){
   const button=document.createElement('button'),swatch=document.createElement('i');button.className='tool';button.dataset.highlightColor=choice.id;button.setAttribute('role','menuitem');
   swatch.className='highlight-swatch';swatch.style.backgroundColor=choice.color;button.append(swatch,document.createTextNode(choice.label));highMenu.insertBefore(button,clear);
  }
- const placeHighlight=()=>{if(!highlighter.open)return;const rect=highlighter.querySelector('summary').getBoundingClientRect();highMenu.style.left=Math.max(8,Math.min(rect.left,innerWidth-highMenu.offsetWidth-8))+'px';highMenu.style.top=Math.max(8,Math.min(rect.bottom+5,innerHeight-highMenu.offsetHeight-8))+'px';};
- highlighter.addEventListener('toggle',placeHighlight);highlighter.querySelector('summary').addEventListener('mousedown',e=>e.preventDefault());
- window.addEventListener('resize',placeHighlight);document.addEventListener('scroll',placeHighlight,true);
- document.querySelectorAll('[data-highlight-color]').forEach(btn=>{btn.addEventListener('mousedown',e=>e.preventDefault());btn.addEventListener('click',()=>{referenceCommands.insertHighlight(btn.dataset.highlightColor);$('highlight-picker').open=false;});});
- document.addEventListener('click',e=>{if(!$('highlight-picker').contains(e.target))$('highlight-picker').open=false;});
- document.addEventListener('keydown',e=>{if(e.key==='Escape')$('highlight-picker').open=false;});
- const listPicker=$('list-picker'),listMenu=$('list-menu');
- listPicker.addEventListener('toggle',()=>{if(!listPicker.open)return;const rect=listPicker.querySelector('summary').getBoundingClientRect();listMenu.style.left=Math.max(8,Math.min(rect.left,innerWidth-230))+'px';listMenu.style.top=Math.max(8,Math.min(innerHeight-235,rect.bottom+5))+'px';});
- document.addEventListener('click',e=>{if(!listPicker.contains(e.target))listPicker.open=false;});
- document.addEventListener('keydown',e=>{if(e.key==='Escape')listPicker.open=false;});
- const headingPicker=$('heading-picker'),headingMenu=$('heading-menu');
- headingPicker.addEventListener('toggle',()=>{if(!headingPicker.open)return;const box=headingPicker.querySelector('summary').getBoundingClientRect();headingMenu.style.left=Math.max(8,Math.min(box.left,innerWidth-264))+'px';headingMenu.style.top=Math.max(8,Math.min(innerHeight-245,box.bottom+5))+'px';});
- document.addEventListener('click',event=>{if(!headingPicker.contains(event.target))headingPicker.open=false;});
- document.addEventListener('keydown',event=>{if(event.key==='Escape')headingPicker.open=false;});
+ document.querySelectorAll('[data-highlight-color]').forEach(btn=>{btn.addEventListener('mousedown',e=>e.preventDefault());btn.addEventListener('click',()=>previewEditor.toolbar('highlight',()=>referenceCommands.insertHighlight(btn.dataset.highlightColor)));});
  editorChrome.initTopMenus();editorChrome.initToolPickers();
- $('btn-snippets').onclick=()=>referenceCommands.insertTextSnippet().catch(error=>toast(error.message));
- document.addEventListener('keydown',event=>{if(event.ctrlKey&&event.altKey&&event.code==='KeyQ'&&$('modal-layer').hidden){event.preventDefault();referenceCommands.insertTextSnippet().catch(error=>toast(error.message));}});
  for(const [id,direction] of [['btn-undo',-1],['btn-redo',1]]){
   const button=$(id);button.addEventListener('mousedown',event=>{if(event.button===0&&editor.hasFocus())event.preventDefault();});button.addEventListener('click',()=>editorChrome.stepHistory(direction));
  }
@@ -697,11 +735,11 @@ function init(){
   if(state.markdownFile){try{if(!await projectLifecycle.ensureAttachmentProject())return;}catch(error){toast(error.message);return;}}
   if(state.renderProfile==='free'){try{await projectLifecycle.prepareReportWorkspace();}catch(e){toast('准备工程报告失败：'+e.message);}return;}
   if(state.saving)return toast('保存中，请稍后导出');
-  editorChrome.commitSource();previewEditor.commitFocusedVisual();
+  editorChrome.commitSource();if(!previewEditor.commitFocusedVisual())return;
   try{
    if(!await projectLifecycle.ensureProjectForExport())return;
    const exportSession=state.session;
-   await ReportWordExport.open({api,modal:editorChrome.modal,toast,validate:checkUI.validateCurrent,getRequest:()=>{editorChrome.commitSource();previewEditor.commitFocusedVisual();return htmlExporter.exportRequest(state.md);},onExportNotices:notices=>{
+   await ReportWordExport.open({api,modal:editorChrome.modal,toast,validate:checkUI.validateCurrent,getRequest:()=>{editorChrome.commitSource();moduleHub.commitFocusedVisual();return htmlExporter.exportRequest(state.md);},onExportNotices:notices=>{
     if(exportSession!==state.session)return;
     state.wordExportNotices=Array.isArray(notices)?notices:[];
     if(state.wordExportNotices.length){$('problems-panel').hidden=false;checkUI.markCheckPending();checkUI.refreshDocumentCheck(false);}
@@ -723,19 +761,15 @@ function init(){
  $('btn-rebuild-toc').addEventListener('click',()=>render());
  $('btn-toggle-sidebar')?.addEventListener('click',()=>toggleSidebar());
  $('btn-validate').addEventListener('click',checkUI.validateCurrent);
- const toolsGroup=document.querySelector('.tools-group');
- if(toolsGroup){
-  const updateToolsScroll=()=>{const max=toolsGroup.scrollWidth-toolsGroup.clientWidth;toolsGroup.classList.toggle('has-scroll-left',max>2&&toolsGroup.scrollLeft>2);toolsGroup.classList.toggle('has-scroll-right',max>2&&toolsGroup.scrollLeft<max-2);};
-  toolsGroup.addEventListener('scroll',updateToolsScroll,{passive:true});
-  if(typeof ResizeObserver==='function')new ResizeObserver(updateToolsScroll).observe(toolsGroup);
-  updateToolsScroll();
- }
+ editorChrome.initWorkspace();
  $('btn-ack-word-notices').addEventListener('click',checkUI.acknowledgeWordNotices);
  $('btn-problems-close').addEventListener('click',checkUI.closeDocumentCheck);
  $('btn-import').addEventListener('click',projectLifecycle.importLocalFile);
  $('btn-import-word').addEventListener('click',projectLifecycle.importWordFile);
  $('file-import').addEventListener('change',async e=>{const f=e.target.files[0];if(f)await projectLifecycle.importFile(f);e.target.value='';});
+ $('file-image').addEventListener('cancel',()=>{pendingImageTarget=undefined;});
  $('file-image').addEventListener('change',async e=>{
+  const target=pendingImageTarget;pendingImageTarget=undefined;
   const files=[...e.target.files];e.target.value='';if(!files.length)return;
   const svgs=files.filter(file=>file.name.toLowerCase().endsWith('.svg')),pdfs=files.filter(file=>file.name.toLowerCase().endsWith('.pdf'));
   if(svgs.length>1||pdfs.length>1||svgs.length&&pdfs.length)return toast('每次只能选一个 SVG 或 PDF 原件');
@@ -743,30 +777,28 @@ function init(){
   if(files.length>1&&!svgs.length&&!pdfs.length)return toast('一次导入一张图片，或将 SVG/PDF 和关联图片一起选中');
   if(pdfs.length&&files.length>1&&(files.length!==2||files.filter(f=>f!==primary)[0].name.toLowerCase().endsWith('.png')===false))
    return toast('PDF 可同时选择一张 PNG 备用预览；其他文件请分别导入');
-  await figureDialogs.insertImage(primary,files.filter(file=>file!==primary));
+  await figureDialogs.insertImage(primary,files.filter(file=>file!==primary),target);
  });
- $('btn-paste-graphic').addEventListener('mousedown',event=>event.preventDefault());
- $('btn-paste-graphic').addEventListener('click',()=>{if(!referenceCommands.sourceEditRequested())figureDialogs.pasteNativeGraphic({manual:true});});
  editor.addEventListener('paste',figureDialogs.handleGraphicsPaste);
  document.addEventListener('paste',event=>{
-  if(state.view==='reading'||editor.hasFocus()||!$('modal-layer').hidden||document.activeElement?.isContentEditable)return;
+  if(state.view==='reading'||previewEditor.isObjectEditing()||editor.hasFocus()||!$('modal-layer').hidden||document.activeElement?.isContentEditable)return;
   figureDialogs.handleGraphicsPaste(event);
  });
  document.addEventListener('keydown',e=>{
   if(!$('modal-layer').hidden||ReportDialogs.isOpen())return;
   if(state.exiting||projectLifecycle.isWorkspaceBusy()||operations.editing){e.preventDefault();return;}
+  if(e.ctrlKey&&e.altKey&&e.code==='KeyQ'){e.preventDefault();insertCommand('snippet');return;}
   if((e.ctrlKey||e.metaKey)&&e.altKey&&e.key.toLowerCase()==='m'&&editor.hasFocus()){e.preventDefault();referenceCommands.insertInlineMath();return;}
   if((e.ctrlKey||e.metaKey)&&!e.altKey&&e.key==='\\'){e.preventDefault();toggleSidebar();return;}
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();projectLifecycle.save(true).catch(err=>toast('保存失败：'+err.message));}
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='e'){e.preventDefault();htmlExporter.exportFile();}
-  const active=document.activeElement,ownsDocumentUndo=editor.hasFocus()||!(active?.isContentEditable||active?.closest('input,textarea,select'));
-  const direction=editorChrome.historyKey(e);
-  if(direction&&ownsDocumentUndo&&state.view!=='reading'&&!editor.view.compositionStarted){e.preventDefault();editorChrome.stepHistory(direction);}
+  const direction=editorChrome.documentHistoryKey(e,editor);
+  if(direction&&state.view!=='reading'){e.preventDefault();editorChrome.stepHistory(direction);}
   if((e.ctrlKey||e.metaKey)&&['b','i'].includes(e.key.toLowerCase())&&editor.hasFocus()){e.preventDefault();insertCommand(e.key.toLowerCase()==='b'?'bold':'italic');}
  });
  $('render-profile').addEventListener('change',async()=>{
   const previous=state.renderProfile,selected=$('render-profile').value,session=state.session;
-  try{editorChrome.commitSource();previewEditor.commitFocusedVisual();const options=selected==='free'&&!state.hasNumberPreference?ReportProfile.newOptions('free'):state.renderOptions;await persistPresentation({render_profile:selected,render_options:options},async()=>{state.renderOptions=options;state.renderProfile=selected;syncRenderControls();checkUI.scheduleDocumentCheck();await render();await queueDraft();});}
+  try{editorChrome.commitSource();if(!previewEditor.commitFocusedVisual()){$('render-profile').value=previous;return;}const options=selected==='free'&&!state.hasNumberPreference?ReportProfile.newOptions('free'):state.renderOptions;await persistPresentation({render_profile:selected,render_options:options},async()=>{state.renderOptions=options;state.renderProfile=selected;syncRenderControls();checkUI.scheduleDocumentCheck();await render();await queueDraft();});}
   catch(error){if(session===state.session){$('render-profile').value=previous;toast(error.message);}}
  });
  $('color-theme').addEventListener('change',async()=>{
@@ -775,37 +807,42 @@ function init(){
   catch(error){if(session===state.session){await setColorTheme(previous);try{await persistPresentation({color_theme:previous});}catch(rollback){toast(error.message+'；恢复配色设置失败：'+rollback.message);return;}toast(error.message);}}
  });
  for(const [control,option] of RENDER_CONTROLS)$(control).addEventListener('change',async()=>{
-  editorChrome.commitSource();previewEditor.commitFocusedVisual();
+  editorChrome.commitSource();if(!previewEditor.commitFocusedVisual()){syncRenderControls();return;}
   const previous=state.renderOptions,session=state.session;state.renderOptions={...state.renderOptions,[option]:$(control).checked};
   state.hasNumberPreference=true;
   try{await persistPresentation({},async()=>{if(option==='show_timestamps')syncTimestamps({preserveScroll:true});else await render();await queueDraft();});}
   catch(error){if(session===state.session){state.renderOptions=previous;syncRenderControls();toast(error.message);}}
  });
  previewImages=ReportPreviewImages.attach({preview,scroller:preview.closest('.page-scroll'),capture:previewNav.previewViewportAnchor,restore:previewNav.restorePreviewViewport});
- $('topic-select').onchange=async()=>{try{editorChrome.commitSource();previewEditor.commitFocusedVisual();const model=documentModel(state.md),topic=model.notebook.topics.find(t=>t.key===$('topic-select').value);focusTopic(topic,model);await render();if(topic)await previewNav.locateRange({start:topic.start,end:topic.start},{origin:'reference'});else preview.closest('.page-scroll').scrollTop=0;}catch(error){toast(error.message);}};
+ $('topic-select').onchange=async()=>{try{editorChrome.commitSource();if(!previewEditor.commitFocusedVisual()){$('topic-select').value=topicFocus||'';return;}const model=documentModel(state.md),topic=model.notebook.topics.find(t=>t.key===$('topic-select').value);focusTopic(topic,model);await render();if(topic)await previewNav.locateRange({start:topic.start,end:topic.start},{origin:'reference'});else preview.closest('.page-scroll').scrollTop=0;}catch(error){toast(error.message);}};
  previewNav.initScrollFollow();previewEditor.bindPreview();
- objectNav=ReportObjectNavigation.attach({$,state,locate:range=>previewNav.locateRange(range,{origin:'reference'}),toast});
+ objectNav=ReportObjectNavigation.attach({$,state,locate:range=>previewNav.locateRange(range,{origin:'reference'}),toast,onShowHeadings:()=>outlineView?.ensureActiveVisible?.()});
  documentHistory=ReportDocumentHistory.attach({
   $,state,api,operations,toast,modal:opts=>editorChrome.modal(opts),finishDraftWrites,
-  commit:()=>{editorChrome.commitSource();previewEditor.commitFocusedVisual();},
+  commit:()=>{editorChrome.commitSource();moduleHub.commitFocusedVisual();},
   reload:expectedRevision=>projectLifecycle.load(state.documentId,state.template,{recover:false,expectedRevision}),
-  restore:async md=>{focusTopic(null);sourceProjection.set(null);changed(md,'restore-history');await render();}
+  restore:async md=>{focusTopic(null);sourceProjection.set(null);changed(md,'restore-history');await render();},
+  locateLine:line=>{const total=state.md.split('\n').length;const clamped=Math.max(1,Math.min(line,total));return previewNav.locateRange(currentSourceMap().lineRange(clamped),{origin:'history'});}
  });
  documentSearch=ReportDocumentSearch.attach({
   panel:$('document-search'),editor,preview,
   getSource:()=>state.md,getView:()=>state.view,onError:msg=>toast(msg),
   getRange:scope=>scope==='topic'?(topicFocus&&currentTopic(documentModel(state.md))):{start:0,end:state.md.length},
+  historyEntry:()=>history.items[history.index],undo:()=>editorChrome.stepHistory(-1),
   canReplace:()=>state.view!=='reading'&&!state.saving&&!operations.editing,
   replace:async({source,matches,text,all,range,scope})=>{
-   previewEditor.commitFocusedVisual();if(state.md!==source||state.saving||state.view==='reading'||operations.editing)throw Error('文稿或编辑状态已变化，请重新查找');
+   moduleHub.commitFocusedVisual();if(state.md!==source||state.saving||state.view==='reading'||operations.editing)throw Error('文稿或编辑状态已变化，请重新查找');
    if(matches.some(m=>m.start<range.start||m.end>range.end))throw Error('替换超出选定范围');
    if(scope==='all'&&topicFocus)focusTopic(null);
    const changes=matches.map(m=>({from:m.start,to:m.end,insert:text}));
-   applySourceChanges(changes,{anchor:matches[0].start+text.length},all?'replace-all':'replace');await render();
+   if(!matches.some(m=>source.slice(m.start,m.end)!==text))return null;
+   applySourceChanges(changes,{anchor:matches[0].start+text.length},all?'replace-all':'replace');
+   const entry=history.items[history.index];await render();return entry;
   },
   canOpen:()=>!state.exiting&&$('modal-layer').hidden&&!ReportDialogs.isOpen()&&$('reader-overlay').hidden,
+  beforeOpen:()=>previewEditor.commitFocusedVisual(),
   prepare:async scope=>{
-   previewEditor.commitFocusedVisual();previewNav.suspendScrollFollow();
+   moduleHub.commitFocusedVisual();previewNav.suspendScrollFollow();
    if(scope==='source'&&state.view==='reading'||scope==='preview'&&state.view==='source')await switchView('split');
    if(scope==='preview'&&topicFocus){focusTopic(null);await render();}
    if(positionMap?.source!==state.md)await render();

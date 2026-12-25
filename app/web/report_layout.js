@@ -11,6 +11,7 @@ function isGroupOpen(line){const m=String(line).replace(/\r$/,'').match(groupOpe
 function plain(value){return value.replace(/\\([\\\[\]])/g,'$1');}
 function escapeLabel(value){return value.replace(/([\\\[\]])/g,'\\$1');}
 function validateGroup(obj){
+ if(obj?.displayWidth!==undefined)(root.ReportObjectCatalog||require('./object_catalog.js')).displayWidth(obj.displayWidth);
  if(!obj||obj.schema!=='report-image-group-v1'||!/^fig-[A-Za-z0-9_-]{1,60}$/.test(obj.id))throw Error('组图 ID 必须为 fig- 开头的稳定标识');
  const count=obj.images?.length;
  if(![1,2,3,4].includes(obj.columns)||!Array.isArray(obj.images)||count<2||count>12)throw Error('组图支持 2–12 张图片、每行 1–4 列');
@@ -41,20 +42,22 @@ function validateGroup(obj){
  }
  return obj;
 }
-function parseGroup(raw){
+function parseGroup(raw,locations=null){
  const lines=String(raw).replace(/\r\n?/g,'\n').trimEnd().split('\n'),open=lines[0]?.match(groupOpen);
  if(!open||!/^ {0,3}:::[ \t]*$/.test(lines.at(-1)))throw Error('组图围栏未闭合或格式错误');
- const attributes=open[1].trim().split(/\s+/);let id,columns,rows,showSubfigureLabels;
+ const attributes=open[1].trim().split(/\s+/);let id,columns,rows,showSubfigureLabels,width;
  for(const part of attributes){
   if(part.startsWith('#')&&id===undefined)id=part.slice(1);
   else if(/^layout-ncol=[1-4]$/.test(part)&&columns===undefined)columns=+part.at(-1);
   else if(/^layout-nrow=[1-3]$/.test(part)&&rows===undefined)rows=+part.at(-1);
+  else if(/^layout-width=(?:[1-9][0-9]|100)$/.test(part)&&width===undefined)width=Number(part.slice(13));
   else if(part==='subfig-labels=off'&&showSubfigureLabels===undefined)showSubfigureLabels=false;
   else if(part==='subfig-labels=on'&&showSubfigureLabels===undefined)showSubfigureLabels=true;
   else throw Error('组图包含未支持的围栏属性');
  }
  const images=[];let caption='',seenCaption=false;
- for(const line of lines.slice(1,-1)){
+ for(let i=1;i<lines.length-1;i++){
+  const line=lines[i];
   if(!line.trim())continue;
   const image=line.match(imageLine);
   if(image&&!seenCaption){
@@ -68,17 +71,55 @@ function parseGroup(raw){
     const rend={};for(const k of rendKeys)if(meta[k]!==undefined)rend[k]=['engine','format'].includes(k)?meta[k]:Number(meta[k]);
     if(Object.keys(rend).length)obj.rendition=rend;
    }
+   if(locations)locations.images.push({line:i,length:image[1].length});
    images.push(obj);continue;
   }
   if(seenCaption||line.startsWith(':::')||line.startsWith('!['))throw Error('组图只允许本地图片行和最后一行组图题；复杂内容请保留源码');
+  if(locations)locations.caption=i;
   seenCaption=true;caption=line;
  }
- return validateGroup({schema:'report-image-group-v1',id,columns,...(rows===undefined?{}:{rows}),...(showSubfigureLabels===undefined?{}:{showSubfigureLabels}),caption,images});
+ if(locations)locations.close=lines.length-1;
+ return validateGroup({schema:'report-image-group-v1',id,columns,...(width===undefined?{}:{displayWidth:width}),...(rows===undefined?{}:{rows}),...(showSubfigureLabels===undefined?{}:{showSubfigureLabels}),caption,images});
+}
+// Change a single field in place. Retain explicit defaults, asset metadata,
+// spacing, attribute order and line endings in handwritten group fences.
+function patchGroup(raw,{width,caption,image=-1}){
+ const locations={images:[]},obj=parseGroup(raw,locations);
+ const lines=raw.split('\n'),cr=raw.includes('\r\n')?'\r':'';
+ let expectedCaption=caption;
+ if(width!==undefined){
+  const attr='layout-width='+width;
+  if(obj.displayWidth){
+   lines[0]=width
+    ?lines[0].replace(/([{\s])layout-width=\d+(?=[\s}])/,(_,lead)=>lead+attr)
+    :lines[0].replace(/(?:[ \t]+layout-width=\d+(?=[\s}])|(?<=\{)layout-width=\d+[ \t]+)/,'');
+  }else if(width)lines[0]=lines[0].replace('}',' '+attr+'}');
+ }else if(image>=0){
+  const {line,length}=locations.images[image];
+  lines[line]='!['+escapeLabel(caption)+lines[line].slice(2+length);
+ }else{
+  expectedCaption=String(caption).trim();
+  const i=locations.caption;
+  if(i===undefined){
+   if(expectedCaption){
+    const close=locations.close,insert=[];
+    if(close>0&&lines[close-1].trim()!=='')insert.push(cr);
+    insert.push(expectedCaption+cr,cr);
+    lines.splice(close,0,...insert);
+   }
+  }else{
+   lines[i]=expectedCaption+(lines[i].endsWith('\r')?'\r':'');
+  }
+ }
+ const next=lines.join('\n'),result=parseGroup(next);
+ if(width!==undefined?(result.displayWidth||0)!==width:(image<0?result:result.images[image]).caption!==expectedCaption)throw Error('组图内容无法准确保存，请核对源码');
+ return next;
 }
 function groupSnippet(obj){
  validateGroup(obj);
  const attrs=[`#${obj.id}`,`layout-ncol=${obj.columns}`];
  if(obj.rows!==undefined)attrs.push(`layout-nrow=${obj.rows}`);
+ if(obj.displayWidth)attrs.push('layout-width='+obj.displayWidth);
  if(obj.showSubfigureLabels===false)attrs.push('subfig-labels=off');
  const pictures=obj.images.map(img=>{
   const meta=[];if(img.sourceAsset)meta.push(`source=${img.sourceAsset}`);
@@ -113,6 +154,6 @@ function installMarked(marked){marked.use({extensions:[{name:'reportImageGroup',
   const close=/^ {0,3}:::[ \t]*(?:\n|$)/gm;close.lastIndex=first.length+1;const match=close.exec(src);
   return {type:'reportImageGroup',raw:match?src.slice(0,match.index+match[0].length):src};
  } }]});}
-const api={isGroupOpen,parseGroup,validateGroup,groupSnippet,heading,installMarked};
+const api={isGroupOpen,parseGroup,patchGroup,validateGroup,groupSnippet,heading,installMarked};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;root.ReportLayout=api;
 })(typeof window!=='undefined'?window:globalThis);

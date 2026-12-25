@@ -78,7 +78,7 @@ FEATURES = {
         block_commit_contract block_save_api_contract html_cli_contract agent_friendly_contract security_and_parity_contract'''),
     'html': ('Native HTML, safe tags/assets, archives, old reader trust, opt-in API', '''
         preview_follow_browser:PreviewFollow.test_01_quote_single_lines_paragraphs_and_explicit_break_share_offline_style
-        pf13_contract pf132_browser pf137_programmatic_browser pf138_html_browser
+        pf13_contract pf132_browser pf137_programmatic_browser pf138_html_browser hrs210_modern_web_browser
         safe_html_contract reader_headings_contract v060_cli_browser html_cli_contract security_and_parity_contract'''),
     'math': ('TeX delimiters, table/paragraph math, literal code, supplied article', '''
         pf132_browser pf133_browser pf133_contract pf133_node pf1310_math_browser'''),
@@ -93,7 +93,7 @@ FEATURES = {
         report_workspace_browser:ReportExperience.test_topic_first_heading_keeps_source_typography
         pf1310_rc3_browser:ManualFeedback.test_04_nested_tasks_toggle_only_marker_and_support_undo_redo
         pf1310_rc3_browser:ManualFeedback.test_05_loose_tasks_keep_ordinary_markers_and_source
-        pf1310_rc3_node document_history_contract hrs29_features_browser
+        pf1310_rc3_node document_history_contract hrs29_features_browser hrs210_modern_web_browser
         v062_editor_browser r5_feedback_browser preview_follow_browser pf1310_rc2_browser'''),
     'objects': ('Object selection, clipboard identity/assets and draft recovery', '''
         rc2_clipboard_contract pf1310_clipboard_browser pf1310_rc2_browser word_clipboard_contract word_clipboard_browser

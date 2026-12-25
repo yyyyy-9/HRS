@@ -19,6 +19,11 @@ class OutputPolicy(unittest.TestCase):
   source='# 2026 报告\n\n## 1 手工章号\n'
   notice=self.codes(source)['HEADING_SOURCE_PREFIX']
   self.assertEqual(notice['severity'],'warning');self.assertEqual(notice['line'],3)
+  # HRS-2.10.1: a hint alone must never authorize removal.
+  self.assertNotIn('heading_prefix',notice)
+  source='# 报告😀\r\n\r\n## 1. 概况\r\n\r\n## 2 rpm 转速\r\n\r\n## **0.25 mm 狭缝** {#sec-slit}\r\n\r\n## 248.33 nm 标定\r\n'
+  notes=policy.output_checks(analyze(source))
+  self.assertEqual([(n['line'],n.get('heading_prefix')) for n in notes],[(3,'1. ')])
  def test_free_and_code_examples_do_not_activate_engineering_errors(self):
   self.assertEqual(self.codes('# 一\n\n# 二\n\n##### 五\n','free'),{})
   self.assertEqual(self.codes('# 一\n\n```markdown\n# 二\n##### 五\n```\n'),{})

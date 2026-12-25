@@ -7,6 +7,12 @@ function reusable(preview,model,previous,compatible){
  const byIndex=new Map(),pool=new Map(),claimed=new Set();
  for(const node of preview.children){
   const type=node.dataset?.type,raw=node._sourceRaw;
+  // Pipe tables with links, references, math or notes must rebuild their bindings.
+  // For plain tables require the same record slot and the same derived number.
+  if(type==='table'&&node._pipeModel&&!/[\[$\\@<]/.test(raw)&&
+     !node.querySelector('a,img,svg,math,input,[contenteditable="true"],.diagram-error')){
+   result.set(Number(node.dataset.mapIndex),node);continue;
+  }
   if(!['paragraph','blockquote'].includes(type)||typeof raw!=='string'||/[\[$\\@<]/.test(raw))continue;
   if(node.querySelector('a,img,svg,math,input,pre,[contenteditable="true"],.report-table-wrap'))continue;
   byIndex.set(Number(node.dataset.mapIndex),node);
@@ -16,6 +22,7 @@ function reusable(preview,model,previous,compatible){
  }
  for(const list of pool.values())list.reverse();
  for(const record of model.map.blocks){
+  if(record.type!=='table')result.delete(record.index);
   if(!['paragraph','blockquote'].includes(record.type)||/[\[$\\@<]/.test(record.raw))continue;
   const direct=byIndex.get(record.index);
   if(direct&&!claimed.has(direct)&&direct.dataset.type===record.type&&direct._sourceRaw===record.raw){
@@ -79,9 +86,19 @@ function prepareMath(preview,staged,compatible){
   const items=pool.get(key(span));if(items?.length)span._reuseSVG=items.pop();
  }
 }
+function reuseTable(candidate,entry,raw){
+ // The same context already includes profile, view, topic and numbering options.
+ if(!candidate||!entry?.valid||entry.duplicate||candidate._sourceRaw!==raw)return null;
+ return candidate._tableLabel===entry.label?candidate:null;
+}
 function updateSource(old,node){
  if(old.id!==node.id)old.id=node.id;
  if(old.className!==node.className)old.className=node.className;
+ if(node._reuseExisting){
+  for(const key of ['mapIndex','start','end'])if(old.dataset[key]!==node.dataset[key])old.dataset[key]=node.dataset[key];
+  old._sourceDocument=node._sourceDocument;
+  return;
+ }
  for(const key of Object.keys(old.dataset))if(!(key in node.dataset))delete old.dataset[key];
  for(const [key,value] of Object.entries(node.dataset))if(old.dataset[key]!==value)old.dataset[key]=value;
  old._sourceRaw=node._sourceRaw;old._sourceDocument=node._sourceDocument;
@@ -126,11 +143,11 @@ function commit(preview,staged,{resources=false}={}){
   before.forEach((span,i)=>{if(span.dataset.mathId!==after[i].dataset.mathId)span.dataset.mathId=after[i].dataset.mathId;});
   updateSource(old,n);retained.add(old);math+=before.length;return old;
  });
- const counts=resources?reuseResources(preview,staged,retained):{images:0,formulas:0};let prose=0;
+ const counts=resources?reuseResources(preview,staged,retained):{images:0,formulas:0};let prose=0,tables=0;
  const wantedNodes=nodes.map(n=>{
   const old=n._reuseExisting;
   if(!old||(n.childNodes.length>0&&n.innerHTML!==old.innerHTML))return n;
-  prose++;
+  if(old.dataset.pipeTable)tables++;else prose++;
   updateSource(old,n);
   return old;
  });
@@ -144,8 +161,8 @@ function commit(preview,staged,{resources=false}={}){
   else preview.insertBefore(node,cursor);
  }
  while(cursor){const next=cursor.nextSibling;cursor.remove();cursor=next;}
- return {...counts,formulas:counts.formulas+math,prose,mathBlocks:retained.size};
+ return {...counts,formulas:counts.formulas+math,prose,tables,mathBlocks:retained.size};
 }
-root.ReportPreviewCommit={reusable,prepareMath,commit};
+root.ReportPreviewCommit={reusable,reuseTable,prepareMath,commit};
 if(typeof module!=='undefined'&&module.exports)module.exports=root.ReportPreviewCommit;
 })(typeof window==='undefined'?globalThis:window);

@@ -2,6 +2,20 @@
 (function(root){
 'use strict';
 
+// The same wording is used in the import preview and in saved project notices.
+function diagnosticMessage(item){
+ if(Array.isArray(item.evidence)){
+  const reason=item.evidence.includes('short_standalone_text_without_sufficient_heading_evidence')
+   ?'短句缺少标题依据，已按正文保留':'请核对原文结构';
+  return [reason,item.text].filter(Boolean).join(' · ');
+ }
+ if(item.code==='MISSING_CAPTION'){
+  const kind=/\btbl-/.test(item.message)?'表格':/\bfig-/.test(item.message)?'图片':'图表';
+  return kind+'缺少题注，请核对名称';
+ }
+ return item.display_text||item.message||'请核对导入内容';
+}
+
 function resolveWordNoticeTarget(md,notice){
  const text=md||'';
  const exact=notice.source_range;
@@ -46,21 +60,23 @@ function create(ctx){
 
  function closeDocumentCheck(){
   clearCheckTimer();activeCheck=null;
-  const list=$('problem-list');
+  const list=$('problem-list'),batch=$('problems-batch-actions');
   if(list.querySelector('.selected'))ctx.resetSourceStatus();
   $('problems-panel').hidden=true;$('btn-ack-word-notices').hidden=true;list.replaceChildren();$('problems-summary').textContent='';
+  if(batch){batch.replaceChildren();batch.hidden=true;}
   list.removeAttribute('aria-busy');
   if(ctx.getToastOwner()===documentCheckNotice)ctx.clearToast();
  }
 
  function markCheckPending(){
-  const list=$('problem-list');
+  const list=$('problem-list'),batch=$('problems-batch-actions');
   if(list.hasAttribute('aria-busy'))return;
   list.setAttribute('aria-busy','true');
   $('problems-summary').textContent='正在更新检查…';
   if(ctx.getToastOwner()===documentCheckNotice)ctx.clearToast();
   if(list.querySelector('.selected'))ctx.resetSourceStatus();
   list.querySelectorAll('button').forEach(button=>{button.disabled=true;button.classList.remove('selected');});
+  batch?.querySelectorAll('button').forEach(button=>{button.disabled=true;});
  }
 
  function scheduleDocumentCheck(){
@@ -69,24 +85,57 @@ function create(ctx){
   checkTimer=setTimeout(()=>{checkTimer=null;if(!activeCheck)refreshDocumentCheck();},350);
  }
 
+ function currencyChanges(problem,md){
+  if(!Number.isInteger(problem.start)||!Number.isInteger(problem.end)||md[problem.start]!=='$')return null;
+  const paired=problem.end>problem.start+1&&md[problem.end-1]==='$';
+  return paired?[{from:problem.start,to:problem.start+1,insert:'\\$'},{from:problem.end-1,to:problem.end,insert:'\\$'}]:
+   [{from:problem.start,to:problem.start+1,insert:'\\$'}];
+ }
+
+ function headingTarget(problem){
+  if(!Number.isInteger(problem.start))return null;
+  const blocks=ctx.currentSourceMap()?.blocks||[];
+  return blocks.find(b=>b.type==='heading'&&b.start===problem.start)||blocks.find(b=>b.type==='heading'&&problem.start>=b.start&&problem.start<b.end)||null;
+ }
+
+ function headingPrefixChange(problem,md){
+  // Only the validator decides which labels are removable. Verify the literal
+  // source again so an older response or different Markdown wrapper fails closed.
+  const {start,end,heading_prefix:prefix}=problem;
+  if(typeof prefix!=='string'||!prefix||!Number.isInteger(start)||!Number.isInteger(end)||start<0||end>md.length)return null;
+  const atx=md.slice(start,end).match(/^\uFEFF? {0,3}#{2,6}[ \t]+(?:\*\*)?/);
+  if(!atx)return null;
+  const from=start+atx[0].length,to=from+prefix.length;
+  return to<end&&md.slice(from,to)===prefix?{from,to,insert:''}:null;
+ }
+
  function quickFixAction(problem,isCurrent){
   if(state.view==='reading'||state.saving||operations.editing)return null;
-  if(problem.code==='UNESCAPED_CURRENCY'&&Number.isInteger(problem.start)&&Number.isInteger(problem.end)){
+  if(problem.code==='UNESCAPED_CURRENCY'&&currencyChanges(problem,state.md)){
    return {label:'转义 \\$',title:'将此处金额符号 $ 转义为 \\$（可 Ctrl+Z 撤销）',run:async()=>{
     if(!isCurrent()||state.saving||state.view==='reading'||operations.editing)return;
     ctx.commitSource();ctx.commitFocusedVisual();
-    if(!isCurrent()||state.md[problem.start]!=='$')return ctx.toast('源稿位置已变化，请等待检查刷新');
-    const paired=problem.end>problem.start+1&&state.md[problem.end-1]==='$';
-    const changes=paired?[{from:problem.start,to:problem.start+1,insert:'\\$'},{from:problem.end-1,to:problem.end,insert:'\\$'}]:
-     [{from:problem.start,to:problem.start+1,insert:'\\$'}];
+    const changes=isCurrent()?currencyChanges(problem,state.md):null;
+    if(!changes)return ctx.toast('源稿位置已变化，请等待检查刷新');
     ctx.applySourceChanges(changes,{anchor:problem.start+2},'quickfix-currency');
     await ctx.render();ctx.toast('已转义金额符号 \\$（可 Ctrl+Z 撤销）');
    }};
   }
-  if(problem.code==='HEADING_LEVEL_GAP'&&Number.isInteger(problem.start)){
-   const blocks=ctx.currentSourceMap()?.blocks||[];
-   const target=blocks.find(b=>b.type==='heading'&&b.start===problem.start)||blocks.find(b=>b.type==='heading'&&problem.start>=b.start&&problem.start<b.end);
+  if(problem.code==='HEADING_SOURCE_PREFIX'){
+   if(!headingPrefixChange(problem,state.md))return null;
+   return {label:'去除章号',title:'去除标题开头的手工数字编号（输出会自动编号，可 Ctrl+Z 撤销）',run:async()=>{
+    if(!isCurrent()||state.saving||state.view==='reading'||operations.editing)return;
+    ctx.commitSource();ctx.commitFocusedVisual();
+    const next=isCurrent()?headingPrefixChange(problem,state.md):null;
+    if(!next)return ctx.toast('标题位置已变化，请等待检查刷新');
+    ctx.applySourceChanges([next],{anchor:next.from},'quickfix-heading-prefix');
+    await ctx.render();ctx.toast('已去除手工章号（可 Ctrl+Z 撤销）');
+   }};
+  }
+  if(problem.code==='HEADING_LEVEL_GAP'){
+   const target=headingTarget(problem);
    if(!target)return null;
+   const blocks=ctx.currentSourceMap()?.blocks||[];
    let prevLevel=1;
    for(const b of blocks){
     if(b.start>=target.start)break;
@@ -109,6 +158,67 @@ function create(ctx){
   return null;
  }
 
+ function batchFixButtons(reply,isCurrent){
+  const batch=$('problems-batch-actions');
+  if(!batch)return;
+  batch.replaceChildren();
+  if(state.view==='reading'||state.saving||operations.editing){batch.hidden=true;return;}
+  const specs=[
+   {
+    code:'HEADING_SOURCE_PREFIX',label:'全部去除章号',kind:'quickfix-heading-prefix-all',
+    collect:md=>{
+     const byFrom=new Map();
+     for(const problem of reply.diagnostics){
+      if(problem.code!=='HEADING_SOURCE_PREFIX')continue;
+      const change=headingPrefixChange(problem,md);
+      if(change)byFrom.set(change.from,change);
+     }
+     return {count:byFrom.size,changes:[...byFrom.values()]};
+    },
+    done:n=>`已批量去除 ${n} 处手工章号（可一次 Ctrl+Z 撤销）`
+   },
+   {
+    code:'UNESCAPED_CURRENCY',label:'全部转义 \\$',kind:'quickfix-currency-all',
+    collect:md=>{
+     const byFrom=new Map();let count=0;
+     for(const problem of reply.diagnostics){
+      if(problem.code!=='UNESCAPED_CURRENCY')continue;
+      const list=currencyChanges(problem,md);
+      if(!list)continue;
+      count++;
+      for(const change of list)if(!byFrom.has(change.from))byFrom.set(change.from,change);
+     }
+     return {count,changes:[...byFrom.values()]};
+    },
+    done:n=>`已批量转义 ${n} 处金额提醒（可一次 Ctrl+Z 撤销）`
+   }
+  ];
+  const nonOverlapping=list=>{
+   const sorted=[...list].sort((a,b)=>a.from-b.from||a.to-b.to),safe=[];
+   for(const c of sorted)if(!safe.length||c.from>=safe[safe.length-1].to)safe.push(c);
+   return safe;
+  };
+  for(const spec of specs){
+   const preview=spec.collect(state.md);
+   if(preview.count<2||nonOverlapping(preview.changes).length<2)continue;
+   const btn=document.createElement('button');btn.type='button';btn.className='source-fold-tool problem-quickfix';
+   btn.dataset.batchQuickfix=spec.code;
+   btn.textContent=`${spec.label} (${preview.count})`;
+   btn.title=`一次修复全部 ${preview.count} 处同类提醒，支持单次 Ctrl+Z 整体撤销`;
+   btn.onclick=async()=>{
+    if(!isCurrent()||state.saving||state.view==='reading'||operations.editing)return;
+    ctx.commitSource();ctx.commitFocusedVisual();
+    if(!isCurrent())return ctx.toast('源稿已变化，请等待检查刷新');
+    const plan=spec.collect(state.md),safe=nonOverlapping(plan.changes);
+    if(!safe.length)return ctx.toast('没有可修复的同类项');
+    ctx.applySourceChanges(safe,{anchor:safe[0].from+safe[0].insert.length},spec.kind);
+    await ctx.render();ctx.toast(spec.done(plan.count));
+   };
+   batch.append(btn);
+  }
+  batch.hidden=!batch.childElementCount;
+ }
+
  async function acknowledgeWordNotices(){
   if(state.saving||operations.editing)return;
   const hasNotices=(state.wordExportNotices?.length||0)+(state.wordImportNotices?.length||0)>0;
@@ -127,15 +237,17 @@ function create(ctx){
 
  function paintDocumentCheck(reply,isCurrent,sourceSha256){
   const list=$('problem-list'),items=document.createDocumentFragment();
+  batchFixButtons(reply,isCurrent);
   for(const problem of reply.diagnostics){
    const item=document.createElement('li'),button=document.createElement('button');button.type='button';button.className='problem-item';button.dataset.code=problem.code;button.dataset.severity=problem.severity;
-   for(const [className,text] of [['problem-severity',problem.severity==='error'?'错误':'提醒'],['problem-line',`第 ${problem.line} 行`],['problem-message',problem.message]]){const span=document.createElement('span');span.className=className;span.textContent=text;button.append(span);}
+   button.title=problem.code+' · '+problem.message;
+   for(const [className,text] of [['problem-severity',problem.severity==='error'?'错误':'提醒'],['problem-line',`第 ${problem.line} 行`],['problem-message',diagnosticMessage(problem)]]){const span=document.createElement('span');span.className=className;span.textContent=text;button.append(span);}
    button.onclick=async()=>{if(!isCurrent())return;try{
     const range=ctx.currentSourceMap().problemRange(problem,reply.offset_unit);
     await ctx.locateRange(range);
     if(!button.isConnected||button.disabled||!isCurrent())return;
     list.querySelectorAll('.problem-item').forEach(el=>el.classList.toggle('selected',el===button));
-    const footer=$('bottom-left');footer.title=footer.textContent=`第 ${problem.line} 行 · ${problem.code} · ${problem.message}`;
+    const footer=$('bottom-left');footer.textContent=`第 ${problem.line} 行 · ${diagnosticMessage(problem)}`;footer.title=button.title;
     if(ctx.getToastOwner()===documentCheckNotice)ctx.clearToast();
    }catch(error){if(button.isConnected&&isCurrent())ctx.toast(error.message);}};
    const fix=quickFixAction(problem,isCurrent);
@@ -155,14 +267,15 @@ function create(ctx){
    const queryResolved=fromEarlierSource&&notice.source==='word-import'?resolveWordNoticeTarget(state.md,{...notice,line:null,source_range:null}):null;
    const resolved=fromEarlierSource?(queryResolved?.line?queryResolved:null):resolveWordNoticeTarget(state.md,notice);
    const badgeText=notice.source==='word-export'?(fromEarlierSource?'上次 Word 导出':'Word导出'):(fromEarlierSource?'上次 Word 导入':'Word导入');
-   const locText=fromEarlierSource?(notice.source==='word-export'?'导出快照':(resolved?.line?`导入快照 · 第 ${resolved.line} 行`:'导入快照')):resolved.line?`第 ${resolved.line} 行`:(notice.block||'全篇');
+   const locText=fromEarlierSource?(notice.source==='word-export'?'导出快照':(resolved?.line?`导入快照 · 第 ${resolved.line} 行`:'导入快照')):resolved.line?`第 ${resolved.line} 行`:'全篇';
    const item=document.createElement('li'),button=document.createElement('button');button.type='button';button.className='problem-item';button.dataset.code=notice.code||'WORD_NOTICE';button.dataset.severity='warning';
-   for(const [className,text] of [['problem-severity',badgeText],['problem-line',locText],['problem-message',notice.message]]){const span=document.createElement('span');span.className=className;span.textContent=text;button.append(span);}
+   button.title=notice.message;
+   for(const [className,text] of [['problem-severity',badgeText],['problem-line',locText],['problem-message',diagnosticMessage(notice)]]){const span=document.createElement('span');span.className=className;span.textContent=text;button.append(span);}
    button.onclick=async()=>{if(!isCurrent())return;try{
     if(resolved&&resolved.line)await ctx.locateRange(resolved.range);
     if(!button.isConnected||button.disabled||!isCurrent())return;
     list.querySelectorAll('.problem-item').forEach(el=>el.classList.toggle('selected',el===button));
-    const footer=$('bottom-left');footer.title=footer.textContent=`${locText} · ${notice.code||'WORD'} · ${notice.message}`;
+    const footer=$('bottom-left');footer.textContent=`${locText} · ${diagnosticMessage(notice)}`;footer.title=button.title;
     if(ctx.getToastOwner()===documentCheckNotice)ctx.clearToast();
    }catch(error){if(button.isConnected&&isCurrent())ctx.toast(error.message);}};
    item.append(button);items.append(item);
@@ -188,7 +301,7 @@ function create(ctx){
    paintDocumentCheck(reply,isCurrent,sourceSha256);
    $('problems-summary').textContent=`${errors.length} 个错误 · ${warnings} 个提醒`+(wordCount?` · ${wordCount} 项 Word 告警`:'');
    if(manual){
-    const text=reply.valid?`结构检查通过：${reply.object_count} 个对象，${warnings} 条提醒`:
+    const text=reply.valid?`结构检查通过，${warnings} 条提醒（${reply.object_count} 个具名对象）`:
      '结构检查失败：'+errors.slice(0,2).map(item=>`第${item.line}行 ${item.message}`).join('；');
     ctx.toast(text,null,documentCheckNotice);
    }
@@ -221,7 +334,7 @@ function create(ctx){
  };
 }
 
-const api={resolveWordNoticeTarget,create};
+const api={resolveWordNoticeTarget,diagnosticMessage,create};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 root.ReportCheckUI=api;
 })(typeof window!=='undefined'?window:globalThis);

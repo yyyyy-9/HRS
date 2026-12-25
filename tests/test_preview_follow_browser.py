@@ -191,7 +191,7 @@ class PreviewFollow(ManualService):
         self.assertFalse(self.page.evaluate('uxLeaves[1]===document.querySelector("#preview-content .markdown-math svg")'))
         # Offsets changed before a retained formula. Its editor must still write
         # only that formula, and the number display must invalidate reuse.
-        self.page.locator('#preview-content .report-equation .markdown-math').dblclick()
+        self.page.locator('#preview-content .report-equation .markdown-math').dblclick(modifiers=['Shift'])
         field=self.page.locator('[data-formula-source]');field.fill('a+c')
         self.page.locator('#modal-ok').click()
         self.page.wait_for_function('document.querySelector("#markdown").sourceEditor.value.includes("a+c")')
@@ -250,7 +250,7 @@ class PreviewFollow(ManualService):
         target=self.page.locator('#preview-content [data-block-editor]').filter(has_text='稳定正文。')
         target.dblclick();self.page.keyboard.press('End');self.page.keyboard.press('Enter');self.page.keyboard.insert_text('新行')
         body=value(self.page).split('稳定正文。',1)[1].split('后段',1)[0]
-        self.assertEqual(body,'\n新行\n\n')
+        self.assertEqual(body,'\n\n新行\n\n')
 
     def test_11_complex_preview_copy_uses_existing_resource_bundle(self):
         """RENDER-UX-01: a figure selection copies its whole source and assets."""

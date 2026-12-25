@@ -71,9 +71,23 @@ async function review({modal,result}){
    const summary=element('p',`${result.filename} · ${receipt.status==='NEEDS_REVIEW'?'已生成可编辑稿，待确认 '+unresolved+' 项':'结构转换完成'}。原文件保持不变。`,'modal-help');summary.id='word-import-summary';outer.append(summary);
    const destination=item=>[item.target,(item.anchor||item.doc_location)?'#'+(item.anchor||item.doc_location):''].filter(Boolean).join(' · ');
    const reviewed=new Set((result.review||[]).flatMap(item=>(item.evidence||[]).map(code=>(item.block||'')+'|'+code)));
-   const details=[...(result.review||[]).map(item=>`${item.block||'导入'}：${item.text}（${(item.evidence||[]).join('、')}）${destination(item)?' · 原目标：'+destination(item):''}`),...(receipt.diagnostics||[]).filter(item=>item.code!=='WORD_STRUCTURE_REVIEW_RETAINED'&&!reviewed.has((item.block||'')+'|'+item.code)).map(item=>[item.block||item.line,item.code,item.message,destination(item)].filter(Boolean).join(' · '))];
+   const details=(result.review||[]).map(item=>{
+    const evidence=item.evidence||[];
+    return {message:[root.ReportCheckUI.diagnosticMessage({...item,evidence}),destination(item)].filter(Boolean).join(' · '),technical:[item.block,...evidence]};
+   });
+   for(const item of receipt.diagnostics||[]){
+    if(item.code==='WORD_STRUCTURE_REVIEW_RETAINED'||reviewed.has((item.block||'')+'|'+item.code))continue;
+    const message=root.ReportCheckUI.diagnosticMessage(item);
+    details.push({message:(item.line?'第 '+item.line+' 行 · ':'')+[message,destination(item)].filter(Boolean).join(' · '),technical:[item.block,item.code,item.message]});
+   }
    const host=element('div');host.id='word-import-diagnostics';
-   const list=element('ul');for(const text of details.slice(0,100))list.append(element('li',text));host.append(list);
+   const list=element('ul');
+   for(const {message,technical} of details.slice(0,100)){
+    const row=element('li',message),more=element('details');
+    more.append(element('summary','查看详细原因'),element('small',technical.filter(Boolean).join(' · ')));
+    row.append(more);list.append(row);
+   }
+   host.append(list);
    if(!details.length)host.append(element('p','没有额外诊断。'));
    if(details.length>100)host.append(element('p',`共 ${details.length} 条，完整条目随工程保存到 word-recognition.json / word-import.json。`));
    outer.append(host,element('p','待确认项不阻止保存。未确认标题保留正文；局部版式调整及未转换对象可对照 output/word-import-source.docx。完整诊断随工程保存，本次不调用模型。','modal-help'));

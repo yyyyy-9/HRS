@@ -603,9 +603,14 @@ class WordImport(ManualService):
         re_ir=studio.analyze_report_contract(re_md,assets=re_proj/'assets')
         self.assertEqual(sorted(r['kind'] for r in re_ir['references']),['eq','fig','sec','sec','tbl'])
 
+        # HRS-2.10.1: only the first export has an explicit "1." prefix.
+        # After reimport the remaining 2 rpm is a quantity. Both exports
+        # must complete without asking to confirm a manual chapter number.
+        self.assertIn('## 工况说明',re_md.splitlines())
+        self.assertIn('## 2 rpm 稳态转速',re_md.splitlines())
         self.project=re_proj;WordUI.open_word(self)
         self.page.locator('#word-notes-mode').select_option('references')
-        references=WordUI.compile(self,numbered=True)
+        references=WordUI.compile(self)
         bare_refs=self.folder/'bare_references.docx';bare_refs.write_bytes(references.read_bytes())
         with patch.object(studio,'pick_import_file',return_value=bare_refs):
             self.read_word();self.save_import('无映射参考文献')
@@ -615,7 +620,9 @@ class WordImport(ManualService):
         self.assertNotIn('## 参考文献',refs_md)
         self.project=refs_proj;WordUI.open_word(self)
         self.assertEqual(self.page.locator('#word-notes-mode').input_value(),'references')
-        second=Document(WordUI.compile(self,numbered=True))
+        self.assertIn('## 2 rpm 稳态转速',refs_md.splitlines())
+        second=Document(WordUI.compile(self))
+        self.assertIn('2 rpm 稳态转速',[p.text for p in second.paragraphs])
         fields=second._element.xpath('//w:fldSimple/@w:instr')
         self.assertEqual(sum(' SEQ HRSReference ' in x for x in fields),1)
         self.assertEqual(sum(' REF HR_' in x for x in fields),2)

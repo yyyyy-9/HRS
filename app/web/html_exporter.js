@@ -3,6 +3,36 @@
 'use strict';
 
 const formatBytes=size=>size<1024?size+' B':size<1024*1024?(size/1024).toFixed(1)+' KiB':(size/(1024*1024)).toFixed(2)+' MiB';
+const EXTERNAL_CSS_TOKEN=/(?:@import\b|expression\s*\(|url\s*\()/i;
+
+function printHeaderCSS(title){
+ const clean=String(title||'').replace(/[\x00-\x1f\x7f]+/g,' ').replace(/\s+/g,' ').trim();
+ if(!clean||EXTERNAL_CSS_TOKEN.test(clean)||/<\/?style/i.test(clean))return '';
+ const clipped=clean.length>45?clean.slice(0,44)+'…':clean;
+ const escaped=clipped.replace(/\\/g,'\\\\').replace(/"/g,'\\"');
+ return '@media print{@page{@top-right{content:"'+escaped+'";font-family:"Segoe UI","Microsoft YaHei","PingFang SC",Arial,sans-serif;font-size:8.5pt;color:#66758b;vertical-align:bottom;padding-bottom:3mm}}}';
+}
+
+function isWidePrintTable(table){
+ if(!table)return false;
+ const rows=[...table.rows];if(!rows.length)return false;
+ const colWidths=[];
+ for(const row of rows){
+  let col=0;
+  for(const cell of row.cells){
+   const span=Math.max(1,cell.colSpan||1);
+   const text=(cell.textContent||'').replace(/\s+/g,' ').trim();
+   let units=0;for(const ch of text)units+=ch.codePointAt(0)>0x7f?2:1;
+   const perCol=Math.min(32,Math.ceil(units/span));
+   for(let i=0;i<span;i++){colWidths[col+i]=Math.max(colWidths[col+i]||0,perCol);}
+   col+=span;
+  }
+ }
+ const cols=colWidths.length;
+ if(cols>=8)return true;
+ if(cols<6)return false;
+ return colWidths.reduce((sum,w)=>sum+Math.max(6,w),0)>=72;
+}
 
 function imageAssetName(img){
  const src=img.getAttribute('src')||'';
@@ -101,6 +131,7 @@ function create(ctx){
    const view=wrap.querySelector('.hrs-table-source'),table=wrap.querySelector('.hrs-table-rendered');
    if(view)view.hidden=true;if(table)table.hidden=false;
    const button=wrap.querySelector('[data-table-toggle]');if(button){button.textContent='查看 MD';button.setAttribute('aria-pressed','false');}
+   wrap.classList.toggle('hrs-print-landscape',isWidePrintTable(wrap.querySelector('table')));
   }
   clone.removeAttribute('id');clone.querySelectorAll('[contenteditable]').forEach(e=>e.removeAttribute('contenteditable'));
   clone.querySelectorAll('.chart-note').forEach(e=>e.remove());
@@ -116,6 +147,7 @@ function create(ctx){
   clone.querySelectorAll('[data-pdf-asset]').forEach(e=>{if(!options.includePdfOriginals||!assets[e.dataset.pdfAsset])e.removeAttribute('data-pdf-asset');});
   clone.querySelectorAll('.navigation-highlight,.preview-object-selected').forEach(e=>e.classList.remove('navigation-highlight','preview-object-selected'));
   clone.querySelectorAll('.hrs-code-copy').forEach(e=>e.remove());
+  clone.querySelectorAll('[data-cell-row]').forEach(e=>{e.removeAttribute('data-cell-row');e.removeAttribute('data-cell-col');});
   clone.querySelectorAll('[data-map-index]').forEach(e=>e.removeAttribute('data-map-index'));
   clone.querySelectorAll('.preview-text-editor').forEach(e=>{e.classList.remove('preview-text-editor');e.removeAttribute('tabindex');e.removeAttribute('title');e.removeAttribute('data-block-editor');});
   clone.querySelectorAll('[data-xref-raw]').forEach(e=>{e.removeAttribute('data-xref-raw');e.removeAttribute('data-xref-kind');e.removeAttribute('data-xref-target');e.removeAttribute('title');});
@@ -165,6 +197,7 @@ function create(ctx){
   if(!readerScript.ok)throw Error('离线阅读模块缺失，无法导出');
   const readerJS=await readerScript.text();
   const title=(exportView.headings[0]?.text||'离线技术报告').replace(/<[^>]+>/g,'');
+  const printHeader=printHeaderCSS(title);
   const payload=await archive.buildArchive({
    md:freeze.exportSource,assetRecords:assets,domRefs,opts:options,
    template:state.template,theme:state.theme,renderProfile:state.renderProfile,renderOptions:state.renderOptions,
@@ -172,7 +205,7 @@ function create(ctx){
   });
   const source=archive.safeJson(payload),pdfData=Object.keys(pdfOriginals).length?'<script type="application/json" id="hrs-pdf-originals">'+archive.safeJson(pdfOriginals)+'</script>':'';
   const notebookAttribute=clone.dataset.hrsNotebookTopics?' data-hrs-notebook-topics="'+escapeHTML(clone.dataset.hrsNotebookTopics)+'"':'';
-  const html='<!doctype html>\n<!-- HRS render-profile: '+state.renderProfile+' -->\n<html lang="zh-CN" data-hrs-offline-themes="1" data-hrs-render-profile="'+state.renderProfile+'" data-hrs-color-theme="'+state.colorTheme+'"><head><meta charset="utf-8"><meta name="hrs-render-profile" content="'+state.renderProfile+'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+escapeHTML(title)+'</title><style>'+colorCSS+'\n'+css+'\n'+readerCSS+'\n'+designCSS+'\n'+surfaceCSS+'</style></head>\n<body class="theme-'+escapeHTML(state.theme)+' hrs-profile-'+state.renderProfile+'" data-render-profile="'+state.renderProfile+'"><main data-hrs-reader-root="1" data-hrs-render-profile="'+state.renderProfile+'" data-hrs-show-timestamps="'+(clone.dataset.hrsShowTimestamps||'0')+'" data-hrs-task-snapshot="'+preflight.markdown_sha256+'" data-hrs-show-object-numbers="'+(clone.dataset.hrsShowObjectNumbers||'1')+'" data-hrs-show-equation-numbers="'+(clone.dataset.hrsShowEquationNumbers||'0')+'"'+notebookAttribute+'>'+clone.innerHTML+'</main><footer class="report-footer"></footer><script type="application/json" id="report-source">'+source+'</script>'+pdfData+'<script id="hrs-reader-runtime">'+readerJS+'</script></body></html>';
+  const html='<!doctype html>\n<!-- HRS render-profile: '+state.renderProfile+' -->\n<html lang="zh-CN" data-hrs-offline-themes="1" data-hrs-render-profile="'+state.renderProfile+'" data-hrs-color-theme="'+state.colorTheme+'"><head><meta charset="utf-8"><meta name="hrs-render-profile" content="'+state.renderProfile+'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+escapeHTML(title)+'</title><style>'+colorCSS+'\n'+css+(printHeader?'\n'+printHeader:'')+'\n'+readerCSS+'\n'+designCSS+'\n'+surfaceCSS+'</style></head>\n<body class="theme-'+escapeHTML(state.theme)+' hrs-profile-'+state.renderProfile+'" data-render-profile="'+state.renderProfile+'"><main data-hrs-reader-root="1" data-hrs-render-profile="'+state.renderProfile+'" data-hrs-show-timestamps="'+(clone.dataset.hrsShowTimestamps||'0')+'" data-hrs-task-snapshot="'+preflight.markdown_sha256+'" data-hrs-show-object-numbers="'+(clone.dataset.hrsShowObjectNumbers||'1')+'" data-hrs-show-equation-numbers="'+(clone.dataset.hrsShowEquationNumbers||'0')+'"'+notebookAttribute+'>'+clone.innerHTML+'</main><footer class="report-footer"></footer><script type="application/json" id="report-source">'+source+'</script>'+pdfData+'<script id="hrs-reader-runtime">'+readerJS+'</script></body></html>';
   const totalBytes=new TextEncoder().encode(html).byteLength;
   if(totalBytes>archive.MAX_HTML)throw Error('导出 HTML 超过 36 MiB 兼容上限。请改用纯阅读或较低图像质量，完整工程可单独备份');
   requireSame();
@@ -251,8 +284,7 @@ function create(ctx){
 
  async function exportFile(){
   if(state.saving)return ctx.toast('保存中，请稍后导出');
-  ctx.commitSource();ctx.commitFocusedVisual();
-  try{if(!await ctx.ensureProjectForExport())return;}catch(e){return ctx.toast('请先确定工程位置：'+e.message);}
+  try{ctx.commitSource();ctx.commitFocusedVisual();if(!await ctx.ensureProjectForExport())return;}catch(e){return ctx.toast('请先确定工程位置：'+e.message);}
   let quality=exportPreferences.quality,sourceMode=exportPreferences.sourceMode,includePdfOriginals=!!exportPreferences.includePdfOriginals,estimate,busy=false,assetBusy=false;
   const topicFocus=ctx.getTopicFocus(),notebookModel=ctx.documentModel(state.md),selectedTopics=new Set(topicFocus?[topicFocus.key]:[]);let exportScope='whole';
   return ctx.modal({title:'导出 HTML',kicker:'导出 · 离线单文件',
@@ -461,7 +493,7 @@ function create(ctx){
  };
 }
 
-const api={formatBytes,imageAssetName,displayedAssetNames,figureWidthMm,downloadBlob,create};
+const api={formatBytes,imageAssetName,displayedAssetNames,figureWidthMm,downloadBlob,printHeaderCSS,isWidePrintTable,create};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 root.ReportHTMLExporter=api;
 })(typeof window!=='undefined'?window:globalThis);

@@ -1,7 +1,7 @@
 /* Compare an explicit disk snapshot with the open editor. Polling never writes. */
 (function(root){
 'use strict';
-function attach({$,state,api,operations,toast,modal,commit,finishDraftWrites,reload,restore}){
+function attach({$,state,api,operations,toast,modal,commit,finishDraftWrites,reload,restore,locateLine=null}){
  const badge=$('external-change');
  let key='',checking=false,opening=false;
  const available=()=>state.documentId!=='new'&&!!state.revision;
@@ -45,13 +45,21 @@ function attach({$,state,api,operations,toast,modal,commit,finishDraftWrites,rel
    if(!state.dirty&&badge.hidden&&list.items.length)pick.selectedIndex=1;
    summary.className='modal-help';summary.setAttribute('role','status');
    diff.className='history-lines';diff.tabIndex=0;
-   let generation=0,chosen=null;
+   let generation=0,chosen=null,jumpLine=null;
+   diff.onclick=event=>{
+    if(!locateLine)return;
+    const row=event.target.closest('[data-jump-line]');
+    if(!row||!diff.contains(row))return;
+    const target=Number(row.dataset.jumpLine);
+    if(!Number.isInteger(target)||target<1)return;
+    jumpLine=target;$('modal-cancel').click();
+   };
    async function compare(){
     const version=pick.value,run=++generation;
     action.hidden=true;chosen=null;diff.replaceChildren();summary.textContent='正在对照…';
     try{
      ensureCurrent();
-     const result=await inspect('compare',{version,markdown:source});
+     const result=await inspect('compare',{version,markdown:source,context:2});
      if(run!==generation||!diff.isConnected)return;
      ensureCurrent();signal(result.revision);
      const {added,removed,identical,clipped,coarse,sha256,revision}=result;
@@ -60,8 +68,22 @@ function attach({$,state,api,operations,toast,modal,commit,finishDraftWrites,rel
       (clipped?' · 差异较长，以下仅显示部分内容':'');
      for(const [mark,line,text] of result.rows){
       const row=document.createElement('div'),number=document.createElement('span');
-      row.className=mark==='-'?'removed':'added';number.textContent=mark+' '+line;
-      row.append(number,document.createTextNode(text||'（空行）'));diff.append(row);
+      const anchorLine=mark==='-'?result.removed_targets?.[line]:line;
+      if(mark==='@'){
+       row.className='hunk';number.textContent='@@';
+       row.append(number,document.createTextNode(text));
+      }else if(mark===' '){
+       row.className='context';number.textContent='  '+line;
+       row.append(number,document.createTextNode(text||'（空行）'));
+      }else{
+       row.className=mark==='-'?'removed':'added';number.textContent=mark+' '+line;
+       row.append(number,document.createTextNode(text||'（空行）'));
+      }
+      if(locateLine&&anchorLine>=1){
+       row.dataset.jumpLine=String(anchorLine);row.classList.add('jumpable');
+       row.title='点击关闭对照并定位到当前稿第 '+anchorLine+' 行';
+      }
+      diff.append(row);
      }
      diff.scrollTop=0;
      const external=state.revision!==revision;
@@ -75,11 +97,15 @@ function attach({$,state,api,operations,toast,modal,commit,finishDraftWrites,rel
    let choice;
    try{
     choice=await modal({title:'历史版本与对照',kicker:'保存记录 · 仅比较 Markdown 正文',wide:true,
-     note:'− 所选版本　+ 当前编辑　·　保存前的备份最多保留 30 份，不包含附件。',cancelText:'关闭',
+     note:'− 所选版本　+ 当前编辑　·　点击差异行可定位当前稿；保存前的备份最多保留 30 份，不包含附件。',cancelText:'关闭',
      body:box=>{box.append(pick,summary,diff);pick.onchange=compare;compare();},
      onOk:()=>!action.hidden&&chosen||false});
    }finally{generation++;action.hidden=false;}
-   if(!choice||(!choice.replace&&state.view==='reading'))return;
+   if(!choice){
+    if(jumpLine!==null&&locateLine&&source===state.md)await locateLine(jumpLine);
+    return;
+   }
+   if(!choice.replace&&state.view==='reading')return;
    ensureCurrent();
    if(choice.replace){
     if(state.dirty){

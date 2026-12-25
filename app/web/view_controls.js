@@ -68,7 +68,8 @@ function attach({editor,preview,capture,restore,getSourceMap,setDisabled,getSour
   set(stage,'width',width*scale+'px');set(stage,'height',height);
  }
  function layoutChange(action,{source=false}={}){
-  suspend();const anchor=capture(),sourceAnchor=source?editor.viewportAnchor(getSourceMap()):null,oldZoom=values.preview_zoom;
+  suspend();const anchor=capture(),oldHeight=anchor?.node?anchor.node.getBoundingClientRect().height:0;
+  const sourceAnchor=source?editor.viewportAnchor(getSourceMap()):null,oldZoom=values.preview_zoom;
   action();resizePaper();editor.requestMeasure();
   if(anchor?.node&&oldZoom!==values.preview_zoom){
    // Keep the same point inside the source block, not its previous physical
@@ -76,6 +77,9 @@ function attach({editor,preview,capture,restore,getSourceMap,setDisabled,getSour
    // pixel on every round trip. The scroller's padding is outside the scale.
    const padding=parseFloat(getComputedStyle(scroller).paddingTop)||0;
    anchor.offset=padding+(anchor.offset-padding)*values.preview_zoom/oldZoom;
+  }else if(anchor?.node&&anchor.offset<0&&oldHeight>0){
+   const newHeight=anchor.node.getBoundingClientRect().height;
+   if(newHeight>0&&newHeight!==oldHeight)anchor.offset=anchor.offset*newHeight/oldHeight;
   }
   restore(anchor);committed();
   if(sourceAnchor){cancelAnimationFrame(sourceRestore);sourceRestore=requestAnimationFrame(()=>{sourceRestore=0;editor.scrollToBlock(sourceAnchor);});}
@@ -100,7 +104,7 @@ function attach({editor,preview,capture,restore,getSourceMap,setDisabled,getSour
  const stop=()=>{dragging=false;layout.classList.remove('resizing');editor.requestMeasure();schedule();};
  divider.onpointerup=stop;divider.onlostpointercapture=stop;divider.ondblclick=()=>layoutChange(()=>setRatio(rules.source_ratio.default));
  divider.onkeydown=event=>{if(!['ArrowLeft','ArrowRight','Home'].includes(event.key))return;event.preventDefault();layoutChange(()=>setRatio(event.key==='Home'?rules.source_ratio.default:values.source_ratio+(event.key==='ArrowLeft'?-rules.source_ratio.step:rules.source_ratio.step)));};
- return {refresh(){resizePaper();refreshFold();},destroy(){destroyed=true;foldButton.onclick=null;observer.disconnect();cancelAnimationFrame(frame);cancelAnimationFrame(sourceRestore);}};
+ return {refresh(){resizePaper();refreshFold();},layoutChange,destroy(){destroyed=true;foldButton.onclick=null;observer.disconnect();cancelAnimationFrame(frame);cancelAnimationFrame(sourceRestore);}};
 }
 root.ReportViewControls={attach};
 })(window);

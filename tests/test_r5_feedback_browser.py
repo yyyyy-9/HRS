@@ -145,7 +145,9 @@ class R5Editor(ManualService):
         raw='# 题注\n\n## 内容\n\n| 参数 | 说明 |\n| --- | --- |\n| A | 文本 |\n\n[^a]: 说明来源。\n'
         source(self.page,raw)
         self.page.locator('#preview-content .hrs-table-kind').dblclick()
-        field=self.page.get_by_role('textbox',name='编辑题注');field.fill('新表题 $x^2$[^a]');field.press('Enter')
+        field=self.page.get_by_role('textbox',name='编辑题注');field.fill('很长的表题'*25)
+        self.assertLessEqual(field.bounding_box()['width'],self.page.locator('#preview-content .report-table-wrap').bounding_box()['width'])
+        field.fill('新表题 $x^2$[^a]');field.press('Enter')
         self.page.wait_for_function("document.querySelector('#preview-content caption .markdown-math > svg')!==null")
         self.assertIn(': 新表题 $x^2$[^a] {#tbl-',value(self.page))
         self.assertEqual(self.page.locator('#preview-content .hrs-footnotes li').count(),1)
@@ -176,3 +178,274 @@ class R5Editor(ManualService):
         offline=self.browser.new_page();offline.set_content(html)
         self.assertEqual(offline.locator('.preview-object-selected,[data-block-editor],[contenteditable]').count(),0)
         self.assertEqual(offline.locator('.image-group-subcaption .markdown-math > svg').count(),1);offline.close()
+
+    def test_09_split_flow_and_original_syntax(self):
+        """PREVIEW-EDIT-01. Keep literal markers and continue the last item, including EOF."""
+        p=self.page
+        prefix='# 文稿\n\n> 摘要：初值\n\n__条件__ [说明][k] $x_1$ [^n]。\n\n[k]: https://example.com "资料"\n\n[^n]: 注释\n\n'
+        raw=prefix+'- 甲\n- 乙\n\n末段'
+        source(p,raw)
+        def focus(text):
+            p.locator('#preview-content [data-block-editor]').filter(has_text=text).first.dblclick()
+            p.keyboard.press('End')
+        def active(text):
+            p.wait_for_function("t=>document.activeElement.isContentEditable&&document.activeElement.textContent===t",arg=text)
+        focus('摘要');p.keyboard.insert_text('一')
+        focus('条件');p.keyboard.insert_text('补充')
+        self.assertEqual(value(p),raw.replace('初值','初值一').replace('。','。补充'))
+        focus('乙');p.keyboard.press('Enter');p.keyboard.insert_text('丙')
+        p.keyboard.press('Tab')
+        p.wait_for_function("()=>document.querySelector('#preview-content li li [data-block-editor]')===document.activeElement")
+        self.assertIn('\n  - 丙\n\n末段',value(p))
+        p.keyboard.press('Shift+Tab');active('丙')
+        p.keyboard.press('Enter');p.keyboard.press('Enter');p.keyboard.insert_text('附注')
+        self.assertTrue(value(p).endswith('- 乙\n- 丙\n\n附注\n\n末段'))
+        p.keyboard.press('Shift+Enter');p.keyboard.insert_text('续行')
+        self.assertIn('附注  \n续行\n\n末段',value(p))
+        p.keyboard.press('ArrowDown');active('末段')
+        p.keyboard.press('End');p.keyboard.press('Enter');p.keyboard.insert_text('尾声')
+        p.keyboard.press('Enter');p.keyboard.insert_text('继续')
+        self.assertTrue(value(p).endswith('末段\n\n尾声\n\n继续'))
+        p.keyboard.press('Home');p.keyboard.press('Backspace');active('尾声继续')
+        p.keyboard.press('Home');p.keyboard.press('Backspace');active('末段尾声继续')
+        self.assertTrue(value(p).endswith('末段尾声继续'))
+        p.keyboard.press('Escape')
+        source(p,'# 记录\n\n- 第一项\n- 文末项')
+        focus('文末项');p.keyboard.press('Enter');p.keyboard.insert_text('新增')
+        self.assertEqual(value(p),'# 记录\n\n- 第一项\n- 文末项\n- 新增')
+
+    def test_10_split_cells_and_math_target_one_source_range(self):
+        """PREVIEW-EDIT-01. Tab, cancel, MathLive, tag and a merged cell preserve the rest of the source."""
+        p=self.page
+        raw='# 记录\n\n| 参数 | 量值 | 判据 |\n|---|---:|---|\n| A | 0.25 mm | $|k_z|<n$ |\n| B | 0.35 mm | $x^2$ |\n\n: 结果 {#tbl-obj}\n\n'
+        raw+='<!-- hrs:eq id=eq-test -->\n\\[\nx_i^2\\tag{3}\n\\]\n'
+        source(p,raw)
+        p.locator('#preview-content td[data-cell-col="1"]').first.dblclick()
+        field=p.get_by_role('textbox',name='编辑单元格')
+        field.fill('0.30 mm');field.press('Tab')
+        self.assertEqual(field.input_value(),'$|k_z|<n$')
+        field.press('Shift+Tab');field.press('Enter');self.assertEqual(field.input_value(),'0.35 mm')
+        field.fill('取消');field.press('Escape')
+        expected=raw.replace('0.25','0.30')
+        self.assertEqual(value(p),expected)
+        def edit(selector):
+            p.locator('#preview-content '+selector).first.dblclick()
+            math=p.locator('#preview-content math-field[data-ready="1"]')
+            math.wait_for()
+            math.evaluate("m=>{m.executeCommand('moveToMathfieldEnd');m.insert('+z')}")
+            return math
+        math=edit('td .markdown-math')
+        p.keyboard.press('Escape');self.assertEqual(value(p),expected)
+        math=edit('.math-display')
+        p.keyboard.press('Enter');self.assertIn('+z',value(p))
+        self.assertIn('id=eq-test',value(p));self.assertIn(r'\tag{3}',value(p))
+        p.locator('#btn-undo').click()
+        self.assertEqual(value(p),expected)
+        table={**TABLE,'rows':[[{'text':'合并','rowspan':1,'colspan':2},None],
+                              [{'text':x,'rowspan':1,'colspan':1} for x in ('左','右')]]}
+        grid='# 读数\n\n'+fence('report-table',table)
+        source(p,grid);p.locator('#preview-content th[colspan="2"]').dblclick()
+        field.fill('新表头');field.press('Enter')
+        self.assertEqual(field.input_value(),'左');field.press('Escape')
+        self.assertEqual(value(p),grid.replace('合并','新表头'))
+
+    def test_11_r2_preview_edge_fixes_and_interaction_rules(self):
+        """HRS-2.11-R2: pipe whitespace, TOC commit sync, invalid search guard, group caption/width, explicit controls."""
+        from PIL import Image
+        for name,color in [('r2a.png','blue'),('r2b.png','green')]:Image.new('RGB',(60,30),color).save(self.project/'assets'/name)
+        p=self.page
+        raw=(
+            '# 回归\n\n'
+            '第一段内容。\n\n第二段内容。\n\n'
+            '| 参数 | 数值 | 公式 |\n| --- | --- | --- |\n| 狭缝 | 0.25 mm | $x=1$ |\n: 参数表 {#tbl-r2}\n\n'
+            '::: {layout-width=75 #fig-r2 layout-ncol=2}\n\n'
+            '![子图A](assets/r2a.png)\n\n![子图B](assets/r2b.png)\n\n:::\n\n'
+            '```mermaid\nflowchart LR\n  A[起] --> B[止]\n```\n\n'
+            '参见 @tbl:tbl-r2 与 @fig:fig-r2。\n\n'
+            '## 末章标题\n\n短尾。\n'
+        )
+        source(p,raw)
+        # P2-3: double-click paragraph -> single-click adjacent editable paragraph switches directly.
+        p.locator('#preview-content p[data-block-editor]').filter(has_text='第一段内容').dblclick()
+        p.wait_for_function("()=>document.activeElement?.textContent?.includes('第一段内容')")
+        p.locator('#preview-content p[data-block-editor]').filter(has_text='第二段内容').click()
+        p.wait_for_function("()=>document.activeElement?.isContentEditable&&document.activeElement?.textContent?.includes('第二段内容')")
+        p.keyboard.press('End');p.keyboard.insert_text('续')
+        self.assertIn('第二段内容。续',value(p))
+        p.keyboard.press('Escape')
+        # P1-1 & P2-3: pipe cell trailing space trims cleanly, caret placed at end (no select-all), Tab back works.
+        p.locator('#preview-content td[data-cell-col="1"]').first.dblclick()
+        field=p.get_by_role('textbox',name='编辑单元格')
+        self.assertEqual(field.evaluate("el=>[el.selectionStart,el.selectionEnd]"),[7,7])
+        field.fill('0.30 mm ');field.press('Tab')
+        self.assertEqual(field.input_value(),'$x=1$')
+        field.press('Shift+Tab');self.assertEqual(field.input_value(),'0.30 mm')
+        # P1-3: invalid pipe cell multiline must block Ctrl+H from opening search & freezing preview.
+        field.fill('一\n二')
+        field.press('Control+h')
+        p.wait_for_timeout(80)
+        self.assertTrue(p.locator('#document-search').is_hidden())
+        self.assertEqual(p.locator('.hrs-inline-cell.invalid').count(),1)
+        field.press('Escape')
+        self.assertIn('| 狭缝 | 0.30 mm | $x=1$ |',value(p))
+        # P1-2: shorten cell text and immediately click last #toc heading without stale range error.
+        p.locator('#preview-content td[data-cell-col="1"]').first.dblclick()
+        field.fill('短')
+        p.locator('#toc a',has_text='末章标题').click()
+        p.wait_for_function("()=>{const e=document.querySelector('#markdown').sourceEditor;return e.value.slice(e.selectionStart).startsWith('## 末章标题')}")
+        # P1-4 & P1-5 & P2-4: uncaptioned group inline add caption with trailing space; layout-width first attr + blur cancel.
+        p.locator('#preview-content .report-image-group figcaption').dblclick()
+        cap=p.get_by_role('textbox',name='编辑题注')
+        cap.fill('新增组图题 ');cap.press('Enter')
+        p.wait_for_function("()=>document.querySelector('#markdown').sourceEditor.value.includes('\\n新增组图题\\n')")
+        p.locator('#preview-content .report-image-group [data-edit-width]').click()
+        p.locator('.hrs-inline-width button',has_text='50%').click()
+        p.locator('#preview-content h1').click()
+        self.assertIn('layout-width=75',value(p))
+        p.locator('#preview-content .report-image-group [data-edit-width]').click()
+        p.locator('.hrs-inline-width button',has_text='50%').click()
+        p.locator('.hrs-inline-width button',has_text='应用').click()
+        p.wait_for_function("()=>document.querySelector('#markdown').sourceEditor.value.includes('::: {layout-width=50 #fig-r2 layout-ncol=2}')")
+        # P2-2: explicit table edit button (free menu + engineering bar), Shift+dblclick table math -> formula modal, Mermaid dblclick -> diagram modal.
+        if p.locator('#preview-content .report-table-wrap .hrs-table-menu summary').count():
+            p.locator('#preview-content .report-table-wrap .hrs-table-menu summary').click()
+        p.locator('#preview-content .report-table-wrap [data-table-edit]').click()
+        p.wait_for_selector('#modal-layer:not([hidden])');self.assertIn('表格',p.locator('#modal-title').inner_text())
+        p.locator('#modal-cancel').click()
+        p.locator('#preview-content td .markdown-math').dblclick(modifiers=['Shift'])
+        p.wait_for_selector('#modal-layer:not([hidden])');self.assertIn('公式',p.locator('#modal-title').inner_text())
+        p.locator('#modal-cancel').click()
+        p.locator('#preview-content .mermaid-card').dblclick()
+        p.wait_for_selector('#modal-body .modal-diagram-svg svg');self.assertIn('图形',p.locator('#modal-title').inner_text())
+        p.locator('#modal-cancel').click()
+        # P2-1: 0ms image zoom and hover reference popover edit target.
+        p.locator('#preview-content .report-image-group img').first.click()
+        p.get_by_role('dialog',name='查看图片').wait_for(state='visible')
+        p.get_by_role('button',name='关闭',exact=True).click()
+        p.locator('#preview-content [data-xref-raw]').first.hover()
+        p.locator('.hrs-ref-popover-edit').wait_for(state='visible')
+        p.locator('.hrs-ref-popover-edit').click()
+        sel=p.locator('.hrs-inline-reference select');sel.wait_for(state='visible')
+        sel.select_option('@fig:fig-r2')
+        p.wait_for_function("()=>document.querySelector('#markdown').sourceEditor.value.includes('参见 @fig:fig-r2 与 @fig:fig-r2。')")
+        # HRS-2.11-R3: reading keeps the preview card without an edit action.
+        p.locator('[data-view=reading]').click()
+        p.locator('#preview-content [data-xref-raw]').first.hover()
+        p.locator('.hrs-ref-popover-head').wait_for(state='visible')
+        self.assertEqual(p.locator('.hrs-ref-popover-edit').count(),0)
+
+    def test_12_r3_duplicate_targets(self):
+        """HRS-2.11-R3: the clicked occurrence owns the edit, including after caption blur."""
+        from PIL import Image
+        p=self.page
+        Image.new('RGB',(64,32),'blue').save(self.project/'assets'/'pixel.png')
+        table='| 参数 | 数值 |\n| --- | --- |\n| 狭缝 | 0.25 mm |\n\n: 结果 {#tbl-same}\n\n'
+        group='::: {#fig-same layout-ncol=2}\n\n![甲](assets/pixel.png)\n\n![乙](assets/pixel.png)\n\n组图\n\n:::\n\n'
+        raw='# 复核\n\n'+table+group+'## 第二组\n\n'+table.replace('0.25','0.40')+group
+        source(p,raw)
+        tables=p.locator('#preview-content .report-table-wrap')
+        tables.nth(1).wait_for()
+        tables.nth(1).locator('.hrs-table-menu summary').click()
+        tables.nth(1).locator('[data-table-edit]').click()
+        field=p.get_by_role('textbox',name='第 2 行第 2 列',exact=True)
+        self.assertEqual(field.input_value(),'0.40 mm')
+        field.fill('0.55 mm');field.press('Tab');p.locator('#modal-ok').click()
+        updated=raw.replace('0.40','0.55')
+        self.assertEqual(value(p),updated)
+        groups=p.locator('#preview-content .report-image-group')
+        groups.nth(1).locator('figcaption').dblclick()
+        p.get_by_role('textbox',name='编辑题注').fill('修改后的组图')
+        groups.nth(1).locator('[data-edit-width]').click()
+        groups.nth(1).get_by_role('button',name='50%').click()
+        groups.nth(1).get_by_role('button',name='应用',exact=True).click()
+        self.assertTrue(value(p).startswith(updated[:-len(group)]))
+        self.assertIn('修改后的组图',value(p))
+        self.assertIn('layout-width=50',value(p))
+        p.locator('#render-profile').select_option('engineering')
+        tables.nth(0).locator('.hrs-table-heading-caption').wait_for()
+        self.assertEqual(tables.nth(1).locator('.hrs-table-heading-caption').inner_text(),'结果')
+        self.assertEqual(groups.nth(1).locator('figcaption').inner_text(),'修改后的组图')
+        # Blur and click in one turn, before the scheduled preview refresh.
+        source(p,'# 首次补题\n\n'+table.split('\n\n')[0]+'\n\n后文')
+        tables.first.locator('.hrs-table-heading-caption').filter(has_text='表 1').wait_for()
+        p.wait_for_function("document.querySelectorAll('#preview-content .report-table-wrap').length===1")
+        tables.first.locator('.hrs-table-heading-caption').dblclick()
+        p.get_by_role('textbox',name='编辑题注').fill('新表题')
+        tables.first.locator('[data-table-edit]').evaluate('button=>{document.activeElement.blur();button.click()}')
+        self.assertEqual(field.input_value(),'0.25 mm')
+        self.assertIn(': 新表题 {#tbl-',value(p))
+        self.assertTrue(value(p).endswith('\n\n后文'))
+
+    def test_13_r3_pending_outline(self):
+        """HRS-2.11-R3: rebase the second identical heading before the debounced render."""
+        p=self.page
+        raw='# 文稿\n\n## 同名\n\n甲\n\n## 同名\n\n乙\n\n## 尾章\n'
+        source(p,raw)
+        p.locator('#toc a',has_text='尾章').wait_for()
+        extra='## 同名\n\n前插\n\n'
+        for remove in (False,True):
+            p.evaluate("""({extra,remove})=>{
+              const view=document.querySelector('#markdown').sourceEditor.view;
+              const old=[...document.querySelectorAll('#toc a')].filter(a=>a.textContent.includes('同名')).at(-1);
+              const from=view.state.doc.toString().indexOf('## ');
+              view.dispatch({changes:{from,to:from+(remove?extra.length:0),insert:remove?'':extra}});
+              old.click();
+            }""",dict(extra=extra,remove=remove))
+            p.wait_for_function("""()=>{const e=document.querySelector('#markdown').sourceEditor;
+              return e.selectionStart===e.value.lastIndexOf('## 同名') &&
+                document.querySelector('#toc .toc-active')?.closest('li')?.dataset.headingStart===String(e.selectionStart)}""")
+
+    def test_14_insert_block_at_preview_blank(self):
+        """HRS-PREVIEW-IMAGE-01. Use the uncommitted paragraph, including after a dialog."""
+        from test_v061_import_contract import PNG
+        p=self.page
+        def image(name):
+            return dict(name=name+'.png',mimeType='image/png',buffer=PNG)
+        # Substitute only the native clipboard response. A stale left caret
+        # here would split the visible heading from its hidden source ID.
+        (self.project/'assets/probe.png').write_bytes(PNG)
+        p.route('**/api/clipboard/paste',lambda route:route.fulfill(json={'ok':True,'path':'assets/probe.png'}))
+        cases=[('image','"kind": "image"'),('image-group','::: {#fig-'),
+               ('table','```report-table'),('math','<!-- hrs:eq id='),
+               ('figure','"kind": "mermaid"'),('code','```python'),
+               ('paste-graphic','assets/probe.png'),('list','- 第一项'),('snippet','快速记录。')]
+        cases.extend(('h'+str(n),'#'*n+' '+s+'级标题') for n,s in enumerate('一二三四五六',1))
+        cases.extend(('list-'+s,'<!-- hrs:list style='+s+' -->') for s in ('decimal','lower-alpha','paren-decimal','paren-lower-alpha'))
+        for kind,marker in cases:
+            nl='\r\n' if kind in ('math','list-decimal','h3') else '\n'
+            heading=kind.startswith(('h','list-','paste-','snippet'))
+            lead='# 文稿'+nl*2+('## ' if heading else '')+'插入点 '+kind+(' {#sec-one}' if heading else '')
+            prefix=lead+nl*2
+            suffix=nl*2+'后文' if kind!='code' else ''
+            raw=lead+suffix
+            source(p,raw)
+            tag='h2' if heading else 'p'
+            p.locator('#preview-content '+tag+'[data-block-editor]').filter(has_text='插入点 '+kind).first.dblclick()
+            p.keyboard.press('End');p.keyboard.press('Enter')
+            self.assertEqual(value(p),raw)
+            button=p.locator('[data-insert="'+kind+'"]')
+            if kind.startswith('list-'):
+                p.locator('#list-picker summary').click()
+                button=p.locator('[data-list-style="'+kind[5:]+'"]')
+            elif kind.startswith('h'):p.locator('#heading-picker summary').click()
+            elif kind=='image-group':p.locator('#image-picker summary').click()
+            elif not button.is_visible():p.locator('#tool-overflow summary').click()
+            if kind=='image':
+                with p.expect_file_chooser() as picker:button.click()
+                picker.value.set_files(image('sample'))
+            else:button.click()
+            if kind=='image-group':
+                p.locator('#modal-body input[type=file]').set_input_files([image('a'),image('b')])
+                p.locator('.group-editor-row').nth(1).wait_for()
+            if kind=='snippet':p.get_by_label('片段 Markdown',exact=True).fill('快速记录{{cursor}}。')
+            if kind in ('image-group','table','figure','snippet'):p.locator('#modal-ok').click()
+            p.wait_for_function("s=>document.querySelector('#markdown').sourceEditor.value.includes(s)",arg=marker)
+            result=value(p)
+            self.assertTrue(result.startswith(prefix) and result.endswith(suffix),result)
+            body=result[len(prefix):len(result)-len(suffix)]
+            self.assertEqual(body,body.strip())
+            if kind.startswith('list-'):self.assertEqual(body,marker+nl+'1. 第一项'+nl+'1. 第二项')
+            if kind.startswith('h'):self.assertEqual(body,marker)
+            if nl=='\r\n':self.assertNotIn('\n',body.replace(nl,''))
+            p.locator('#btn-undo').click()
+            self.assertEqual(value(p),raw)

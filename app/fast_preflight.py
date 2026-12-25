@@ -13,7 +13,7 @@ import re
 from project_workspace import is_link
 from reference_context import RAW_HTML_REGIONS, is_escaped as _is_escaped, masked_context
 from render_profile import normalize as normalize_profile, output_checks, read as read_profile
-from report_contract import analyze
+from report_contract import analyze, unreferenced_objects
 
 # Match the note key grammar in web/note_syntax.js, including CJK identifiers.
 FOOTNOTE_KEY = r'[A-Za-z0-9_\u4e00-\u9fff-]{1,80}'
@@ -518,6 +518,7 @@ def check_fast(source: Path, *, render_profile: str | None = None,
         'word_compile_ready': False,
         'accept_numbered_headings': bool(accept_numbered_headings),
         'diagnostics': diagnostics,
+        'unreferenced_objects': unreferenced_objects(ir),
         'stats': ir['stats'],
         'source_snapshot': ir['source_snapshot'],
         'source_unchanged': True,

@@ -73,7 +73,7 @@ class NotebookViews(unittest.TestCase):
 
     def test_whole_export_ignores_focus_and_keeps_source(self):
         part=lambda title,key: '# '+title+' {#sec-'+key+'}\n\n## '+title+' chapter\n\n### '+title+' detail\n\n'+title+' body[^'+key+']\n\n| Value |\n| --- |\n| 1 |\n: '+title+' table {#tbl-'+key+'}\n\n<!-- hrs:eq id=eq-'+key+' -->\n$$x=1$$\n\n'
-        text=part('One','one')+part('Two','two')+'First and Second: see @tbl:tbl-one.\n\n[^one]: Note one\n\n[^two]: Note two\n'
+        text=part('One','one')+part('Two','two')+'Long detail paragraph.\n\n'*55+'First and Second: see @tbl:tbl-one.\n\n[^one]: Note one\n\n[^two]: Note two\n'
         with tempfile.TemporaryDirectory() as folder, browser_session() as browser, LiveDocument(browser, Path(folder), text, registered=True) as doc:
             for control in ('show-object-numbers','show-heading-numbers','show-equation-numbers'):doc.page.locator('#'+control).check()
             doc.page.locator('#topic-select').select_option(label='2 · Two')
@@ -98,6 +98,14 @@ class NotebookViews(unittest.TestCase):
                 self.assertIn('表 1',reader.locator('#object-tbl-two caption').inner_text())
                 self.assertFalse(reader.locator('li[data-hrs-note-key=one]').is_visible())
                 self.assertTrue(reader.locator('li[data-hrs-note-key=two]').is_visible())
+                # R4: changing depth must remap the current heading without a second wheel gesture.
+                reader.locator('main p', has_text='Long detail paragraph.').nth(21).evaluate("p=>p.scrollIntoView({behavior:'instant'})")
+                for depth, title in [('all','Two detail'),('2','Two chapter'),('1','Two'),('all','Two detail')]:
+                    reader.locator('.hrs-reader-depth-select').select_option(depth)
+                    reader.wait_for_function("""title => {
+                        const a=document.querySelector('.hrs-reader-links .hrs-reader-active');
+                        return a && !a.hidden && a.textContent.trim().endsWith(title);
+                    }""", arg=title, timeout=3000)
                 reader.locator('.hrs-reader-depth-select').select_option('2')
                 self.assertFalse(reader.locator('.hrs-reader-links a',has_text='Two detail').is_visible())
                 self.assertTrue(reader.locator('.hrs-reader-links a',has_text='Two chapter').is_visible())

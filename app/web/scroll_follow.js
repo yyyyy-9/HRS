@@ -8,7 +8,7 @@ function attach({sourceScroller,previewScroller,ready,sourceAnchor,previewAnchor
  const now=()=>performance.now();
  function suspend(){driver=null;until=0;blocked=now()+settleWindow;if(frame){cancelAnimationFrame(frame);frame=0;}}
  function drive(side,event){
-  if(event.type==='keydown'&&!['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' '].includes(event.key))return;
+  if(event.type==='keydown'&&!root.ReportNavigationKeys.navigationIntent(event,side==='source'))return;
   driver=side;until=now()+driverWindow;blocked=0;scrollIntent++;
   if(side==='preview')previewUntil=until;
  }

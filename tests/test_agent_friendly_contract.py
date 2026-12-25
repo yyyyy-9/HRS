@@ -313,6 +313,41 @@ class AgentFriendlyContracts(unittest.TestCase):
         self.assertFalse(res_block['word_compile_ready'])
         self.assertFalse(res_block['fast_check_passed'])
 
+        # Non-blocking unreferenced_objects summary in both `hrs read summary` and `hrs check --fast`
+        unref = self.root / 'unreferenced-proj'
+        (unref / 'assets').mkdir(parents=True)
+        (unref / 'assets' / 'a.png').write_bytes(TINY_PNG)
+        (unref / 'meta.json').write_text(json.dumps({'render_profile': 'engineering'}), encoding='utf-8')
+        (unref / 'report.md').write_text(
+            '# 引用覆盖检测\n\n'
+            '## 实验 {#sec-exp}\n\n'
+            '正文仅引用了 @fig:fig-used 与 @eq:eq-used 。\n\n'
+            '```report-figure\n'
+            '{"schema":"report-figure-v1","id":"fig-used","kind":"image","src":"assets/a.png","caption":"已引用图"}\n'
+            '```\n\n'
+            '```report-figure\n'
+            '{"schema":"report-figure-v1","id":"fig-orphan","kind":"image","src":"assets/a.png","caption":"未引用图"}\n'
+            '```\n\n'
+            '| 参数 | 值 |\n| --- | --- |\n| 波长 | 193 |\n'
+            ': 未引用表 {#tbl-orphan}\n\n'
+            '<!-- hrs:eq id=eq-used -->\n$$\nx = 1\n$$\n\n'
+            '<!-- hrs:eq id=eq-orphan -->\n$$\ny = 2\n$$\n',
+            encoding='utf-8',
+        )
+        rc_sum, sum_res = self.run_cli('read', 'summary', str(unref))
+        self.assertEqual(rc_sum, 0, sum_res)
+        self.assertEqual(
+            [(o['id'], o['kind']) for o in sum_res['unreferenced_objects']],
+            [('fig-orphan', 'figure'), ('tbl-orphan', 'table'), ('eq-orphan', 'equation')],
+        )
+        rc_fast, fast_res = self.run_cli('check', str(unref), '--fast')
+        self.assertEqual(rc_fast, 0, fast_res)
+        self.assertTrue(fast_res['fast_check_passed'])
+        self.assertEqual(
+            [(o['id'], o['kind']) for o in fast_res['unreferenced_objects']],
+            [('fig-orphan', 'figure'), ('tbl-orphan', 'table'), ('eq-orphan', 'equation')],
+        )
+
         rc_acc, res_acc = self.run_cli('check', str(clean), '--fast', '--accept-numbered-headings')
         self.assertEqual(rc_acc, 0, res_acc)
         self.assertTrue(res_acc['fast_check_passed'])

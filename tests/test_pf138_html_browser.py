@@ -109,10 +109,15 @@ def main():
                         return box.querySelectorAll('script,style,iframe,svg,math,form,input,[id],[onclick],[onerror],[contenteditable],[data-figure-id],a[href^="javascript:"],[style*="url("]').length;
                     }''', attack)
                     assert unsafe == 0, attack
-                # HTML-containing paragraphs use the existing source modal, never a lossy DOM serializer.
+                # HTML-containing paragraphs never use a lossy DOM serializer:
+                # double-clicking locates/focuses left CodeMirror in split view,
+                # while Shift+double-click still opens the raw block modal.
                 html_paragraph = preview.locator('.doc-block').filter(has=page.locator('sub')).first
                 assert html_paragraph.get_attribute('data-editable') == '0'
                 html_paragraph.locator('sub').dblclick()
+                page.wait_for_function("()=>{const e=document.querySelector('#markdown').sourceEditor;return e.hasFocus()&&e.value.slice(e.selectionStart,e.selectionStart+80).includes('<sub>2</sub>')}")
+                assert page.locator('#modal-layer').is_hidden()
+                html_paragraph.locator('sub').dblclick(modifiers=['Shift'])
                 page.locator('#modal-layer:not([hidden])').wait_for()
                 assert '<sub>2</sub>' in page.locator('#modal-body textarea').input_value()
                 page.locator('#modal-cancel').click()

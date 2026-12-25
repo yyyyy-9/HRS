@@ -43,6 +43,7 @@ function create(ctx){
  if(renderChannel)renderChannel.port1.onmessage=()=>renderYields.shift()?.();
 
  function yieldRenderTask(){
+  if(typeof globalThis.scheduler?.yield==='function')return globalThis.scheduler.yield();
   return new Promise(resolve=>{if(renderChannel){renderYields.push(resolve);renderChannel.port2.postMessage(0);}else setTimeout(resolve,0);});
  }
 
@@ -143,9 +144,24 @@ function create(ctx){
   return failures;
  }
 
- async function editMath(span){
+ async function editMath(span,override=null){
   const block=span.closest('.doc-block');if(!block||state.saving)return;
   try{ctx.currentBlockRange(block);}catch(e){ctx.toast(e.message);ctx.scheduleRender();return;}
+  if(override){
+   const snapshot=state.md,session=state.session,display=span.dataset.display==='1';
+   const accepted=await root.ReportFormulaEditor.open({
+    modal:ctx.modal,tex:override.value,id:null,display,
+    validate:tex=>{checkTeX(tex);override.write(tex);},
+    render:(tex,isDisplay,options)=>formulaSVG(isDisplay?root.ReportEquations.presentation(tex).tex:tex,isDisplay,options)
+   });
+   if(!accepted||accepted.tex===override.value)return;
+   try{
+    if(state.md!==snapshot||state.session!==session)throw Error('文稿已变化，请重新打开公式');
+    const range=ctx.currentBlockRange(block),next=override.write(accepted.tex);
+    ctx.changed(state.md.slice(0,range.start)+next+state.md.slice(range.end),'equation');await ctx.render();
+   }catch(e){ctx.toast(e.message);ctx.scheduleRender();}
+   return;
+  }
   const anchor=ctx.getMathRecords().get(span.dataset.mathId),oldTex=span.dataset.tex,oldRaw=span.dataset.raw;
   if(!anchor||state.md.slice(anchor.start,anchor.end).trim()!==oldRaw.trim()){ctx.toast('公式原文已变化，请重新打开');await ctx.render();return;}
   const snapshot=state.md,session=state.session,display=span.dataset.display==='1';

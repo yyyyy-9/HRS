@@ -297,9 +297,14 @@ function tableValidate(obj){
  if(obj.verticalAlign!==undefined&&!['top','middle','bottom'].includes(obj.verticalAlign))throw Error('单元格垂直对齐属性无效');
  return obj;
 }
+function displayWidth(value){
+ if(value!==undefined&&(!Number.isInteger(value)||value<10||value>100))throw Error('图宽应为 10 到 100 的整数百分比');
+ return value;
+}
 function figureValidate(obj){
  if(!obj||obj.schema!=='report-figure-v1'||typeof obj.id!=='string'||!/^fig-[A-Za-z0-9_-]{1,60}$/.test(obj.id)||typeof obj.caption!=='string'||obj.caption.length>300)throw Error('图形对象 ID 或图题格式无效');
  if(obj.kind==='image'){
+  displayWidth(obj.displayWidth);
   if(!paths.normalize(obj.src)||paths.normalize(obj.src)!==obj.src||(obj.alt!==undefined&&(typeof obj.alt!=='string'||obj.alt.length>300)))throw Error('图片路径/说明无效');
   if(obj.vectorSource!==undefined){
    const match=obj.vectorSource.match(/^assets\/([a-f0-9]{16})\.emf$/i);
@@ -418,12 +423,12 @@ function validObject(language,obj){
   return true;
  }catch{return false;}
 }
-function captionDisplay(caption,prefix=''){
+function captionDisplay(caption,label){
  let content=caption.querySelector('.hrs-caption-content');
  if(!content){content=caption.ownerDocument.createElement('span');content.className='hrs-caption-content';content.textContent=caption.dataset.captionText||'';caption.replaceChildren(content);}
  let number=caption.querySelector('.hrs-caption-number');
  if(!number){number=caption.ownerDocument.createElement('span');number.className='hrs-caption-number';caption.prepend(number);}
- number.textContent=prefix;
+ number.textContent=label?label+(caption.dataset.captionText?'  ':''):'';
 }
 function captionCopy(target,caption){
  target.replaceChildren(...[...caption.childNodes].map(n=>n.cloneNode(true)));
@@ -473,7 +478,7 @@ function tableChrome(article,profile='engineering',editTable=null,entries=indexD
   let menu=tools.querySelector('.hrs-table-menu');
   if(!free){
    if(menu){const actions=tools.ownerDocument.createElement('div');actions.className='hrs-table-actions';
-    for(const button of menu.querySelectorAll('button:not([data-table-edit])'))actions.append(button);menu.replaceWith(actions);}
+    for(const button of menu.querySelectorAll('button'))actions.append(button);menu.replaceWith(actions);}
    continue;
   }
   if(!menu){
@@ -501,7 +506,7 @@ function applyDisplay(article,show=true,showEquations=false,entries=indexDOM(art
   list.push(link);
  }
  for(const entry of entries.items){
-  const links=entry.id?xrefsByHref.get('#object-'+entry.id):null;
+  const links=entry.id&&entry.valid&&!entry.duplicate?xrefsByHref.get('#object-'+entry.id):null;
   if(entry.kind==='equation'){
    entry.node.querySelectorAll('.equation-number').forEach(n=>n.hidden=!showEquations);
    if(links)for(const link of links)link.textContent=showEquations?entry.label:'该公式';
@@ -512,15 +517,218 @@ function applyDisplay(article,show=true,showEquations=false,entries=indexDOM(art
   const fallback=entry.kind==='figure'?'图':'表';
   const text=caption?.dataset.captionText??'';
   const name=entry.kind==='table'?tableName(entry.node):(text||fallback);
-  if(caption)captionDisplay(caption,show?entry.label+(text?'  ':''):'');
+  if(caption)captionDisplay(caption,show?entry.label:null);
   if(links)for(const link of links)link.textContent=show?entry.label:name;
  }
  article.querySelectorAll('.report-table-wrap').forEach(tableHeading);
  return entries;
 }
-const api={tableValidate,figureValidate,validObject,headingNumbers,numbering,indexDOM,indexSource,sourceTexts,captionDisplay,tableHeading,tableHeaderName,tableName,objectTitle,tableChrome,applyDisplay};
+const api={displayWidth,tableValidate,figureValidate,validObject,headingNumbers,numbering,indexDOM,indexSource,sourceTexts,captionDisplay,tableHeading,tableHeaderName,tableName,objectTitle,tableChrome,applyDisplay};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 root.ReportObjectCatalog=api;
+})(typeof window!=='undefined'?window:globalThis);
+
+/* Read-only hover/focus preview card for rendered object references and footnotes.
+   Shared by editor preview/reading views and exported standalone HTML readers.
+   Uses Popover API + CSS Anchor Positioning; silently degrades on older engines. */
+(function(root){
+'use strict';
+const TRIGGER='a.object-xref[href^="#"],a.hrs-note-link:not(.hrs-note-back)[href^="#"]';
+const STRIP='.hrs-note-back,.hrs-table-tools,.hrs-table-source,.chart-note,.figure-source-chip,.hrs-block-times,.figure-edit-button';
+const OPEN_DELAY=220,CLOSE_DELAY=180,MAX_TABLE_ROWS=4,MAX_HEADING_CHARS=240;
+
+function sanitizeClone(node){
+ const clone=node.cloneNode(true);
+ const clean=el=>{
+  el.removeAttribute('id');el.removeAttribute('contenteditable');el.removeAttribute('tabindex');
+  el.removeAttribute('data-map-index');el.removeAttribute('data-start');el.removeAttribute('data-end');
+  el.removeAttribute('data-hrs-topic-hidden');el.hidden=false;
+ };
+ clean(clone);
+ clone.querySelectorAll(STRIP).forEach(el=>el.remove());
+ clone.querySelectorAll('*').forEach(clean);
+ return clone;
+}
+
+function buildContent(doc,target,container){
+ const frag=doc.createDocumentFragment(),head=doc.createElement('div');head.className='hrs-ref-popover-head';
+ const body=doc.createElement('div');body.className='hrs-ref-popover-body';
+ if(target.matches('li')&&target.closest('.hrs-footnotes')){
+  head.textContent='脚注 '+(target.getAttribute('value')||'');
+  const content=sanitizeClone(target);
+  while(content.firstChild)body.append(content.firstChild);
+ }else if(target.classList.contains('report-equation')){
+  head.textContent='公式';
+  body.append(sanitizeClone(target));
+ }else if(target.classList.contains('report-figure-wrap')){
+  head.textContent='图片';
+  const clone=sanitizeClone(target);
+  body.append(clone);
+ }else if(target.classList.contains('report-table-wrap')){
+  head.textContent='表格';
+  const caption=target.querySelector('.report-table-caption,.hrs-table-heading-caption');
+  if(caption){const cap=doc.createElement('div');cap.className='hrs-ref-popover-caption';cap.textContent=caption.textContent.trim();body.append(cap);}
+  const table=target.querySelector('table');
+  if(table){
+   const clone=sanitizeClone(table);
+   clone.querySelector('caption')?.remove();
+   const tbody=clone.tBodies?.[0];
+   const rows=tbody?[...tbody.rows]:[...clone.rows].slice(1);
+   if(rows.length>MAX_TABLE_ROWS){
+    rows.slice(MAX_TABLE_ROWS).forEach(r=>r.remove());
+    const more=doc.createElement('div');more.className='hrs-ref-popover-more';
+    more.textContent='… 共 '+rows.length+' 行';
+    body.append(clone,more);
+   }else body.append(clone);
+  }
+ }else if(/^H[1-6]$/.test(target.tagName)){
+  head.textContent='章节';
+  const title=doc.createElement('div');title.className='hrs-ref-popover-caption';title.textContent=target.textContent.trim();
+  body.append(title);
+  let excerpt='',cursor=target.closest('.doc-block')?.nextElementSibling||target.nextElementSibling;
+  while(cursor&&container.contains(cursor)&&excerpt.length<MAX_HEADING_CHARS){
+   if(cursor.matches('h1,h2,h3,h4,h5,h6')||cursor.querySelector('h1,h2,h3,h4,h5,h6'))break;
+   const text=(cursor.textContent||'').replace(/\s+/g,' ').trim();
+   if(text)excerpt+=(excerpt?' ':'')+text;
+   cursor=cursor.nextElementSibling;
+  }
+  if(excerpt){
+   const p=doc.createElement('p');p.className='hrs-ref-popover-excerpt';
+   p.textContent=excerpt.length>MAX_HEADING_CHARS?excerpt.slice(0,MAX_HEADING_CHARS-1)+'…':excerpt;
+   body.append(p);
+  }
+ }else return null;
+ if(!body.childNodes.length)return null;
+ frag.append(head,body);
+ return frag;
+}
+
+function attach(container,{canOpen=()=>true,canEdit=()=>false,onEditReference=null}={}){
+ const doc=container?.ownerDocument;
+ if(!doc||!doc.body)return {hide(){},destroy(){}};
+ const card=doc.createElement('div');
+ card.className='hrs-ref-popover';
+ card.setAttribute('popover','manual');
+ card.setAttribute('role','tooltip');
+ if(typeof card.showPopover!=='function')return {hide(){},destroy(){}};
+ doc.body.append(card);
+
+ let openTimer=0,closeTimer=0,activeAnchor=null,visible=false;
+ const clearTimers=()=>{clearTimeout(openTimer);clearTimeout(closeTimer);openTimer=0;closeTimer=0;};
+ const onScroll=()=>{if(visible)hide();};
+ const onKeyDown=e=>{if(e.key==='Escape'&&visible)hide();};
+
+ function hide(){
+  clearTimers();
+  if(activeAnchor){activeAnchor.style.removeProperty('anchor-name');activeAnchor=null;}
+  if(!visible)return;
+  visible=false;
+  try{card.hidePopover();}catch{}
+  card.replaceChildren();
+  doc.removeEventListener('scroll',onScroll,true);
+  doc.removeEventListener('keydown',onKeyDown,true);
+ }
+
+ function show(anchor){
+  clearTimers();
+  if(!anchor||!anchor.isConnected||!container.contains(anchor)||!canOpen()||anchor.closest('[contenteditable="true"]')){hide();return;}
+  const href=anchor.getAttribute('href')||'',id=href.startsWith('#')?href.slice(1):'';
+  const target=id&&doc.getElementById(id);
+  const editableRef=canEdit()&&typeof onEditReference==='function'&&anchor.hasAttribute('data-xref-raw');
+  let content=target&&container.contains(target)?buildContent(doc,target,container):null;
+  if(!content){
+   if(!editableRef){hide();return;}
+   content=doc.createDocumentFragment();
+   const head=doc.createElement('div');head.className='hrs-ref-popover-head';head.textContent='引用待修正';
+   content.append(head);
+  }
+  if(editableRef){
+   const head=content.querySelector('.hrs-ref-popover-head');
+   if(head){
+    const bar=doc.createElement('div');bar.className='hrs-ref-popover-bar';
+    const action=doc.createElement('button');action.type='button';action.className='hrs-ref-popover-edit';action.textContent='更换目标';
+    action.onclick=e=>{e.preventDefault();e.stopPropagation();const current=activeAnchor;hide();if(current?.isConnected&&canEdit())onEditReference(current);};
+    head.replaceWith(bar);bar.append(head,action);
+   }
+  }
+  if(activeAnchor&&activeAnchor!==anchor)activeAnchor.style.removeProperty('anchor-name');
+  activeAnchor=anchor;
+  anchor.style.anchorName='--hrs-ref-trigger';
+  card.replaceChildren(content);
+  try{if(!visible)card.showPopover();visible=true;}catch{hide();return;}
+  doc.addEventListener('scroll',onScroll,true);
+  doc.addEventListener('keydown',onKeyDown,true);
+ }
+
+ function scheduleOpen(anchor){
+  clearTimers();
+  if(activeAnchor===anchor&&visible)return;
+  openTimer=setTimeout(()=>show(anchor),OPEN_DELAY);
+ }
+
+ function scheduleClose(){
+  clearTimeout(openTimer);openTimer=0;
+  if(!visible)return;
+  clearTimeout(closeTimer);
+  closeTimer=setTimeout(hide,CLOSE_DELAY);
+ }
+
+ const findTrigger=node=>node?.closest?.(TRIGGER);
+ const onMouseOver=e=>{const a=findTrigger(e.target);if(a&&container.contains(a)&&a!==findTrigger(e.relatedTarget))scheduleOpen(a);};
+ const onMouseOut=e=>{const a=findTrigger(e.target);if(a&&a!==findTrigger(e.relatedTarget)&&!card.contains(e.relatedTarget))scheduleClose();};
+ const onFocusIn=e=>{const a=findTrigger(e.target);if(a&&container.contains(a)&&a.matches(':focus-visible'))scheduleOpen(a);};
+ const onFocusOut=e=>{if(activeAnchor&&!card.contains(e.relatedTarget)&&findTrigger(e.relatedTarget)!==activeAnchor)scheduleClose();};
+ const onClick=e=>{if(findTrigger(e.target))hide();};
+ const onCardEnter=()=>{clearTimeout(closeTimer);closeTimer=0;};
+ const onCardLeave=e=>{if(!activeAnchor||!activeAnchor.contains(e.relatedTarget))scheduleClose();};
+
+ container.addEventListener('mouseover',onMouseOver);
+ container.addEventListener('mouseout',onMouseOut);
+ container.addEventListener('focusin',onFocusIn);
+ container.addEventListener('focusout',onFocusOut);
+ container.addEventListener('click',onClick,true);
+ card.addEventListener('mouseenter',onCardEnter);
+ card.addEventListener('mouseleave',onCardLeave);
+
+ return {
+  hide,
+  destroy(){
+   hide();
+   container.removeEventListener('mouseover',onMouseOver);
+   container.removeEventListener('mouseout',onMouseOut);
+   container.removeEventListener('focusin',onFocusIn);
+   container.removeEventListener('focusout',onFocusOut);
+   container.removeEventListener('click',onClick,true);
+   card.removeEventListener('mouseenter',onCardEnter);
+   card.removeEventListener('mouseleave',onCardLeave);
+   card.remove();
+  }
+ };
+}
+
+const api={attach};
+if(typeof module!=='undefined'&&module.exports)module.exports=api;
+root.ReportReferencePreview=api;
+})(typeof window!=='undefined'?window:globalThis);
+
+/* Classify navigation without taking over the browser's selection or caret. */
+(function(root){
+'use strict';
+const navigationKeys=new Set(['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' ']);
+function navigationIntent(event,source=false){
+ const {key,target}=event;
+ if(event.isComposing||event.altKey||!navigationKeys.has(key))return null;
+ if(target?.closest?.('input,textarea,select'))return null;
+ // CodeMirror owns a contenteditable surface. In other fields the keys are local.
+ if(!source&&target?.isContentEditable)return null;
+ if(event.ctrlKey||event.metaKey){
+  if(key!=='Home'&&key!=='End')return null;
+  if(!event.shiftKey)return key==='Home'?'start':'end';
+ }
+ if(key===' '&&(source||target?.closest?.('a,button,summary,[role="button"]')))return null;
+ return 'move';
+}
+root.ReportNavigationKeys={navigationIntent};
 })(typeof window!=='undefined'?window:globalThis);
 
 /* HF8 PF3 — shared OFFLINE read-only HTML report / help reader.
@@ -533,7 +741,52 @@ root.ReportObjectCatalog=api;
 'use strict';
 const VERSION='hrs-report-reader-v1';
 const MAX_NAV=500;
+const MAX_BODY_HITS=2000;
 const catalog=root.ReportObjectCatalog;
+function findBodyMatches(doc,article,query,limit=MAX_BODY_HITS){
+ if(!query)return {matches:[],truncated:false};
+ const escaped=query.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),pattern=new RegExp(escaped,'giu');
+ const vis=new WeakMap(),groups=[];
+ const walker=doc.createTreeWalker(article,root.NodeFilter.SHOW_ELEMENT|root.NodeFilter.SHOW_TEXT);
+ let group=null,lineBreak=false,node;
+ function searchable(el){
+  if(!el||el===article)return true;
+  if(vis.has(el))return vis.get(el);
+  let ok=!el.hidden&&!el.hasAttribute('data-hrs-topic-hidden')
+   &&!el.matches('script,style,textarea,input,button,select,option,.hrs-code-head,.hrs-table-source,.hrs-note-back,.hrs-block-times,.hrs-ref-popover');
+  if(ok&&el.parentElement?.classList.contains('hrs-table-tools')&&!el.matches('.hrs-table-kind,.hrs-table-heading-caption'))ok=false;
+  if(ok&&el.matches('.hrs-table-kind')&&!el.parentElement?.classList.contains('hrs-table-mini'))ok=false;
+  if(ok&&root.getComputedStyle?.(el)?.display==='none')ok=false;
+  if(ok)ok=searchable(el.parentElement);
+  vis.set(el,ok);return ok;
+ }
+ while((node=walker.nextNode())){
+  if(node.nodeType===1){
+   if(node.tagName==='BR')lineBreak=true;
+   if(node.matches('.markdown-math,img,svg,math'))group=null;
+   continue;
+  }
+  if(!node.data||!searchable(node.parentElement))continue;
+  const unit=node.parentElement.closest('p,h1,h2,h3,h4,h5,h6,td,th,li,pre,figcaption,caption,summary,dt,dd,div')||article;
+  if(!group||group.unit!==unit){group={unit,text:'',nodes:[]};groups.push(group);}
+  else if(lineBreak)group.text+='\n';
+  lineBreak=false;group.nodes.push({node,start:group.text.length,end:group.text.length+node.data.length});group.text+=node.data;
+ }
+ const matches=[];let truncated=false;
+ outer:for(const item of groups){
+  pattern.lastIndex=0;let found;
+  while((found=pattern.exec(item.text))){
+   if(!found[0].length){pattern.lastIndex++;continue;}
+   if(matches.length>=limit){truncated=true;break outer;}
+   const start=found.index,end=start+found[0].length;
+   const a=item.nodes.find(n=>n.start<=start&&start<n.end),b=item.nodes.find(n=>n.start<end&&end<=n.end);
+   if(!a||!b)continue;
+   const range=doc.createRange();range.setStart(a.node,start-a.start);range.setEnd(b.node,end-b.start);
+   matches.push({range});
+  }
+ }
+ return {matches,truncated};
+}
 /* Topic ownership is exported from the existing source notebook index. The
  * reader filters its DOM only; it never parses or rewrites source Markdown. */
 function notebookReader(doc,article,tools,outline,{show,showEquations,onChange}){
@@ -857,20 +1110,26 @@ function mount(doc=root.document){
   sidebar=docElement(doc,'aside','hrs-reader-sidebar');sidebar.setAttribute('aria-label','报告导航');
   const heading=docElement(doc,'div','hrs-reader-brand');heading.textContent=profile==='free'?'笔记阅读':'报告阅读';sidebar.append(heading);
   const desc=docElement(doc,'p','hrs-reader-subtitle');desc.textContent=(profile==='free'?'自由笔记':'工程报告')+' · 离线 HTML';sidebar.append(desc);
-  const links=docElement(doc,'nav','hrs-reader-links');links.setAttribute('aria-label','章节与图表目录');sidebar.append(links);
+  const links=docElement(doc,'nav','hrs-reader-links');links.setAttribute('aria-label','章节目录');sidebar.append(links);
   nav=links;
   const parent=article.parentNode;parent.insertBefore(layout,article);layout.append(sidebar,article);
   doc.body.classList.add('hrs-reader-mode');article.classList.add('hrs-reader-main');
  }
  const tools=docElement(doc,'div','hrs-reader-tools');
- const search=docElement(doc,'input','hrs-reader-search');search.type='search';search.placeholder='查找正文（回车定位）';
- search.setAttribute('aria-label','在报告正文中查找文字');search.maxLength=120;
+ const search=docElement(doc,'input','hrs-reader-search');search.type='search';search.placeholder='查找目录或正文';
+ search.setAttribute('aria-label','在报告目录和正文中查找文字');search.maxLength=120;
+ const searchSteps=docElement(doc,'span','hrs-reader-search-steps');searchSteps.hidden=true;
+ const prevMatch=makeButton(doc,'↑','hrs-reader-search-step','上一处正文匹配（Shift+Enter）');
+ prevMatch.setAttribute('aria-label','上一处正文匹配');prevMatch.dataset.searchStep='prev';
+ const nextMatch=makeButton(doc,'↓','hrs-reader-search-step','下一处正文匹配（Enter）');
+ nextMatch.setAttribute('aria-label','下一处正文匹配');nextMatch.dataset.searchStep='next';
+ searchSteps.append(prevMatch,nextMatch);
  const result=docElement(doc,'span','hrs-reader-result');result.setAttribute('role','status');result.setAttribute('aria-live','polite');
  const back=makeButton(doc,'↑ 返回顶部','hrs-reader-top','返回报告顶部');
- tools.append(search,result,back);
+ tools.append(search,searchSteps,result,back);
  if(!originalDocs&&article.querySelector('.hrs-block-times')){
   const label=docElement(doc,'label','hrs-reader-time-toggle'),toggle=doc.createElement('input');toggle.type='checkbox';toggle.checked=article.dataset.hrsShowTimestamps!=='0';
-  toggle.addEventListener('change',()=>{article.dataset.hrsShowTimestamps=toggle.checked?'1':'0';});label.append(toggle,' 显示时间');tools.append(label);
+  toggle.addEventListener('change',()=>{article.dataset.hrsShowTimestamps=toggle.checked?'1':'0';});label.append(toggle,' 显示时间');back.before(label);
  }
  if(!originalDocs)installThemePicker(doc,article,tools);
  if(originalDocs){const actions=sidebar.querySelector('.docs-actions');if(actions)actions.after(tools);else sidebar.prepend(tools);}
@@ -881,8 +1140,11 @@ function mount(doc=root.document){
   while(seen.has(id)||(doc.getElementById(id)&&doc.getElementById(id)!==element))id=proposed+'-'+(++n);
   element.id=id;seen.add(id);return id;
  };
- const nodes=[];
- for(const entry of outline){
+ const nodes=[],headingItems=[],headingById=new Map(),headingLinkSet=new Set(),collapsedHeadings=new Set();
+ const singleTitle=!originalDocs&&outline.length>1&&outline[0].level===1&&outline.filter(h=>h.level===1).length===1;
+ const treeStack=[];
+ for(let idx=0;idx<outline.length;idx++){
+  const entry=outline[idx];
   entry.id=ensureId(entry.node,entry.id);
   if(originalDocs&&entry.level===1)continue;
   if(originalDocs){
@@ -890,13 +1152,47 @@ function mount(doc=root.document){
   }
   const link=docElement(doc,'a',`hrs-reader-nav-link hrs-reader-level-${entry.level}`);link.href='#'+entry.id;
   link.textContent=entry.title;link.title=entry.title;nav.append(link);nodes.push(link);
+  if(!originalDocs){
+   let parent=null;
+   if(!(singleTitle&&idx===0)){
+    while(treeStack.length&&treeStack[treeStack.length-1].entry.level>=entry.level)treeStack.pop();
+    parent=treeStack.length?treeStack[treeStack.length-1]:null;
+   }
+   const item={entry,link,parent,children:[],toggle:null,allowed:true,ancestorCollapsed:false};
+   if(parent)parent.children.push(item);
+   if(!(singleTitle&&idx===0))treeStack.push(item);
+   headingItems.push(item);headingById.set(entry.id,item);headingLinkSet.add(link);
+  }
+ }
+ let outlineHead=null,outlineAllBtn=null;
+ if(!originalDocs)nav.hidden=!headingItems.length;
+ if(!originalDocs&&headingItems.length){
+  if(headingItems.some(item=>item.children.length))nav.classList.add('hrs-reader-has-tree');
+  outlineHead=docElement(doc,'div','hrs-reader-outline-head');
+  const title=docElement(doc,'span');title.textContent='章节目录';
+  outlineAllBtn=makeButton(doc,'全部收起','hrs-reader-outline-all','收起或展开全部子章节');
+  outlineAllBtn.setAttribute('aria-pressed','false');
+  outlineHead.append(title,outlineAllBtn);sidebar.insertBefore(outlineHead,nav);
+  for(const item of headingItems){
+   if(!item.children.length)continue;
+   const toggle=makeButton(doc,'▾','hrs-reader-outline-toggle','收起或展开子章节');
+   toggle.setAttribute('aria-expanded','true');
+   toggle.setAttribute('aria-label','收起或展开子章节：'+item.entry.title);
+   nav.insertBefore(toggle,item.link);item.toggle=toggle;
+   toggle.addEventListener('click',()=>{
+    if(collapsedHeadings.has(item.entry.id))collapsedHeadings.delete(item.entry.id);
+    else collapsedHeadings.add(item.entry.id);
+    syncOutline(search.value.trim().toLocaleLowerCase());
+    if(rawTargetId)updateActive(rawTargetId);
+   });
+  }
  }
  let objectNav=null;
  if(!originalDocs){
   const objects=objectOutline(article);
   if(objects.length){
    const section=docElement(doc,'section','hrs-reader-object-section');
-   section.setAttribute('aria-label','图表与公式导航');nav.append(section);
+   section.setAttribute('aria-label','图表与公式导航');sidebar.append(section);
    const group=docElement(doc,'div','hrs-reader-group-title');group.textContent='图表与公式导航';section.append(group);
    // Small, neutral segmented switch matching the existing light sidebar.
    const tabs=docElement(doc,'div','hrs-reader-object-tabs');
@@ -944,7 +1240,7 @@ function mount(doc=root.document){
    orderBtn.addEventListener('click',()=>switchMode('order'));
    typeBtn.addEventListener('click',()=>switchMode('type'));
    tabs.addEventListener('keydown',event=>{
-    if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
+    if(event.defaultPrevented||!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
     event.preventDefault();
     const mode=event.key==='Home'?'order':event.key==='End'?'type':active==='order'?'type':'order';
     switchMode(mode,true);
@@ -954,46 +1250,122 @@ function mount(doc=root.document){
   }
  }
  const navLinks=[...sidebar.querySelectorAll('a[href^="#"]')];
- // An explicit user navigation is more authoritative than IntersectionObserver.
- // An observer may see a nearby long table *after* a short equation scrolls into
- // view; it must never steal the just-clicked equation highlight. This selection
- // persists until a REAL user scroll gesture, not an arbitrary timer.
- let clickedTarget=null;
- let readingObserver=null;
- const visibleReadingTargets=new Map();
+ const linksByHref=new Map();
+ for(const link of navLinks){
+  const href=link.getAttribute('href');
+  let group=linksByHref.get(href);
+  if(!group){group=[];linksByHref.set(href,group);}
+  group.push(link);
+ }
+ // Explicit navigation wins over automatic tracking until a reading gesture.
+ let clickedTarget=null,rawTargetId=null,hadSearchQuery=false,cachedAllowedOutline=null;
+ let allowedObjects=objectNav?.objects||[];
+ const objectIds=new Set(allowedObjects.map(item=>item.id));
+ const allowedOutline=()=>{
+  if(cachedAllowedOutline&&(!cachedAllowedOutline.length||(cachedAllowedOutline[0].node.isConnected&&cachedAllowedOutline[cachedAllowedOutline.length-1].node.isConnected)))return cachedAllowedOutline;
+  cachedAllowedOutline=outline.filter(h=>h.node.isConnected&&h.id&&linksByHref.has('#'+h.id)&&(!notebook||notebook.allows(h.node,true)));
+  return cachedAllowedOutline;
+ };
+ const findEnclosingHeading=node=>{
+  const list=allowedOutline();
+  if(!node||!list.length)return null;
+  let lo=0,hi=list.length-1,hit=0;
+  while(lo<=hi){
+   const mid=(lo+hi)>>>1,heading=list[mid].node;
+   if(heading===node||heading.contains(node)){hit=mid;break;}
+   // Node.DOCUMENT_POSITION_FOLLOWING === 4: target node comes after heading.
+   if(heading.compareDocumentPosition(node)&4){hit=mid;lo=mid+1;}
+   else hi=mid-1;
+  }
+  return list[hit]||null;
+ };
+ // Each directory owns its highlight and scroll offset. A manual scroll remains
+ // in place until its target changes, or the user explicitly restores the list.
+ const trackLinks=()=>{
+  let selected=null,links=[],highlighted=false;
+  const reveal=()=>{
+   const link=links.find(a=>!a.hidden&&!a.closest('[hidden]'));
+   if(!link?.isConnected)return;
+   // In narrow layouts the whole navigation is above the article. Leave
+   // that container alone so two targets cannot fight over its scrollTop.
+   const box=originalDocs?sidebar:link.closest('.hrs-reader-links,.hrs-reader-object-panel');
+   if(!box||box.scrollHeight<=box.clientHeight+1||!box.clientHeight)return;
+   const lr=link.getBoundingClientRect();
+   if(!lr.height)return;
+   const sr=box.getBoundingClientRect();
+   const pad=Math.max(0,Math.min(24,box.clientHeight*.12,(sr.height-lr.height)/2));
+   if(lr.top<sr.top+pad)box.scrollTop+=lr.top-sr.top-pad;
+   else if(lr.bottom>sr.bottom-pad)box.scrollTop+=Math.min(lr.bottom-sr.bottom+pad,lr.top-sr.top-pad);
+  };
+  const set=(id,highlight=true)=>{
+   const changed=id!==selected;
+   if(!changed&&highlighted===highlight)return;
+   if(changed){
+    for(const link of links)link.classList.remove('hrs-reader-active');
+    selected=id;
+    links=id?(linksByHref.get('#'+id)||[]):[];
+   }
+   highlighted=highlight;
+   for(const link of links)link.classList.toggle('hrs-reader-active',highlight);
+   if(changed&&id)reveal();
+  };
+  return {set,reveal};
+ };
+ const headings=trackLinks(),objects=trackLinks();
  const updateActive=id=>{
-  for(const link of navLinks)link.classList.toggle('hrs-reader-active',!!id&&link.getAttribute('href')==='#'+id);
+  rawTargetId=id||null;
+  let item=headingById.get(id);
+  while(item?.ancestorCollapsed&&item.parent)item=item.parent;
+  headings.set(item?.entry.id||rawTargetId);
+ };
+ const lastAbove=(items,guide,nodeOf)=>{
+  let lo=0,hi=items.length;
+  while(lo<hi){
+   const mid=(lo+hi)>>>1;
+   if(nodeOf(items[mid]).getBoundingClientRect().top<=guide)lo=mid+1;
+   else hi=mid;
+  }
+  return lo-1;
  };
  const syncReadingPosition=()=>{
-  if(clickedTarget||!visibleReadingTargets.size)return;
   const guide=root.innerHeight*.15;
-  const candidates=[];
-  for(const [element] of visibleReadingTargets){
-   if(!element.isConnected||!element.id)continue;
-   const box=element.getBoundingClientRect();
-   if(box.bottom<guide-5||box.top>root.innerHeight*.34)continue;
-   // Prefer the object closest to the reader's top reading line, with stable
-   // DOM order as tie break rather than callback delivery order.
-   const distance=box.top<=guide?guide-box.top:box.top-guide;
-   candidates.push({id:element.id,distance});
+  if(!clickedTarget){
+   const list=allowedOutline();
+   updateActive(list[Math.max(0,lastAbove(list,guide,h=>h.node))]?.id);
   }
-  candidates.sort((a,b)=>a.distance-b.distance);
-  if(candidates.length)updateActive(candidates[0].id);
+  if(!objectNav||(clickedTarget&&objectIds.has(clickedTarget)))return;
+  // A fast jump may skip every object. Track the adjacent entry even in a
+  // text-only viewport, but reserve the highlight for an object on screen.
+  const at=lastAbove(allowedObjects,guide,item=>item.element);
+  const previous=allowedObjects[at],next=allowedObjects[at+1];
+  const bottom=previous?.element.getBoundingClientRect().bottom??0;
+  const upcoming=bottom<guide&&next&&next.element.getBoundingClientRect().top<root.innerHeight;
+  const nearest=upcoming?next:previous||next;
+  objects.set(nearest?.id||null,!!upcoming||bottom>0);
+ };
+ let scrollQueued=false;
+ const queueReadingSync=()=>{
+  if(scrollQueued)return;
+  scrollQueued=true;
+  const run=()=>{scrollQueued=false;syncReadingPosition();};
+  if(root.requestAnimationFrame)root.requestAnimationFrame(run);else run();
  };
  const releaseClickedTarget=event=>{
   if(!clickedTarget)return;
   if(event?.target&&sidebar.contains(event.target))return; // scrolling the nav is not reading the article
   clickedTarget=null;
-  // Scroll / IntersectionObserver will resume automatic following. A current
-  // visible object can also be chosen now even without a fresh IO entry.
-  if(root.requestAnimationFrame)root.requestAnimationFrame(syncReadingPosition);
-  else syncReadingPosition();
+  queueReadingSync();
  };
  sidebar.addEventListener('click',event=>{
   const link=event.target.closest('a[href^="#"]');
   if(!link||!sidebar.contains(link))return;
   const id=link.getAttribute('href').slice(1);
-  if(doc.getElementById(id)){clickedTarget=id;updateActive(id);}
+  const target=doc.getElementById(id);if(!target)return;
+  clickedTarget=id;
+  if(objectIds.has(id)){
+   objects.set(id);
+   updateActive(findEnclosingHeading(target)?.id);
+  }else updateActive(id);
  });
  // Only physical user input cancels an explicit navigation. Programmatic smooth
  // scroll, hash updates and IO callbacks do NOT. This works without scrollend
@@ -1004,46 +1376,188 @@ function mount(doc=root.document){
   if(event.isPrimary&&event.pointerType==='mouse')releaseClickedTarget(event);
  },{passive:true,capture:true});
  doc.addEventListener('keydown',event=>{
-  if(event.altKey||event.ctrlKey||event.metaKey)return;
-  if(!['PageDown','PageUp','ArrowDown','ArrowUp','Home','End',' '].includes(event.key))return;
-  if(event.target?.closest?.('input,textarea,select,[contenteditable="true"]'))return;
-  // Space on a link/button activates that control; do not mistake it for page scroll.
-  if(event.key===' '&&event.target?.closest?.('a,button,summary'))return;
-  releaseClickedTarget(event);
+  const intent=root.ReportNavigationKeys.navigationIntent(event);
+  if(!intent||event.defaultPrevented||!overlay.hidden)return;
+  // After a link click Chrome can still scroll the sidebar even with focus on body.
+  if(intent==='start'||intent==='end'){
+   event.preventDefault();
+   clickedTarget=null;
+   root.scrollTo({top:intent==='start'?0:doc.documentElement.scrollHeight,behavior:'instant'});
+   queueReadingSync();
+  }else releaseClickedTarget(event);
  },{capture:true});
  back.addEventListener('click',()=>{clickedTarget=null;root.scrollTo({top:0,behavior:'smooth'});});
- let priorTypeOpen=null,notebook=null;
- const refreshSearch=()=>{
-  const query=search.value.trim().toLocaleLowerCase();
+ let priorTypeOpen=null,notebook=null,bodyMatches=[],bodyTruncated=false,bodyIndex=-1,lastNavHits=0;
+ const syncOutline=(query,hits=null)=>{
+  cachedAllowedOutline=null;
+  if(!headingItems.length)return;
+  let hasHeadings=false;
+  for(const item of headingItems){
+   item.allowed=!notebook||notebook.allows(item.entry.node,true);
+   if(item.allowed)hasHeadings=true;
+   item.ancestorCollapsed=!query&&!!item.parent&&(item.parent.ancestorCollapsed||collapsedHeadings.has(item.parent.entry.id));
+   const textHit=!query||item.link.textContent.toLocaleLowerCase().includes(query);
+   const show=item.allowed&&!item.ancestorCollapsed&&textHit;
+   item.link.hidden=!show;
+   if(show&&query&&hits)hits.add(item.link.getAttribute('href'));
+  }
+  nav.hidden=!hasHeadings;
+  if(outlineHead)outlineHead.hidden=!hasHeadings;
+  const activeParents=[];
+  for(const item of headingItems){
+   if(!item.toggle)continue;
+   const hasAllowedChild=item.children.some(child=>child.allowed);
+   const open=!collapsedHeadings.has(item.entry.id);
+   item.toggle.hidden=!!query||item.link.hidden||!hasAllowedChild;
+   item.toggle.setAttribute('aria-expanded',String(open));
+   item.toggle.textContent=open?'▾':'▸';
+   if(item.allowed&&hasAllowedChild)activeParents.push(item);
+  }
+  if(outlineAllBtn){
+   outlineAllBtn.hidden=!!query||!activeParents.length;
+   const allCollapsed=activeParents.length>0&&activeParents.every(item=>collapsedHeadings.has(item.entry.id));
+   outlineAllBtn.textContent=allCollapsed?'全部展开':'全部收起';
+   outlineAllBtn.setAttribute('aria-pressed',String(allCollapsed));
+  }
+ };
+ if(outlineAllBtn){
+  outlineAllBtn.addEventListener('click',()=>{
+   const activeParents=headingItems.filter(item=>item.toggle&&item.allowed&&item.children.some(child=>child.allowed));
+   if(!activeParents.length)return;
+   const allCollapsed=activeParents.every(item=>collapsedHeadings.has(item.entry.id));
+   for(const item of activeParents){if(allCollapsed)collapsedHeadings.delete(item.entry.id);else collapsedHeadings.add(item.entry.id);}
+   syncOutline(search.value.trim().toLocaleLowerCase());
+   if(rawTargetId)updateActive(rawTargetId);
+  });
+ }
+ const expandAncestors=id=>{
+  let item=headingById.get(id),changed=false;
+  while(item?.parent){
+   item=item.parent;
+   if(collapsedHeadings.delete(item.entry.id))changed=true;
+  }
+  if(changed)syncOutline(search.value.trim().toLocaleLowerCase());
+ };
+ if(headingById.size){
+  const revealHash=hash=>{if(!hash)return;let id;try{id=decodeURIComponent(hash.replace(/^#/,''));}catch{return;}expandAncestors(id);};
+  article.addEventListener('click',event=>{const link=event.target.closest?.('a[href^="#"]');if(link)revealHash(link.getAttribute('href'));});
+  root.addEventListener('hashchange',()=>revealHash(root.location.hash));
+ }
+ const clearBodyHighlights=()=>{
+  if(root.CSS?.highlights){root.CSS.highlights.delete('hrs-reader-search-all');root.CSS.highlights.delete('hrs-reader-search-current');}
+ };
+ const paintBodyHighlights=()=>{
+  clearBodyHighlights();
+  const HighlightCtor=root.Highlight;
+  if(typeof HighlightCtor!=='function'||!root.CSS?.highlights||!bodyMatches.length)return;
+  const all=new HighlightCtor();
+  for(const match of bodyMatches)if(match.range.startContainer.isConnected)all.add(match.range);
+  if(all.size)root.CSS.highlights.set('hrs-reader-search-all',all);
+  const currentRange=bodyMatches[bodyIndex]?.range;
+  if(currentRange?.startContainer.isConnected){
+   const cur=new HighlightCtor(currentRange);cur.priority=1;
+   root.CSS.highlights.set('hrs-reader-search-current',cur);
+  }
+ };
+ const updateSearchStatus=query=>{
+  if(!query){searchSteps.hidden=true;result.textContent='';return;}
+  searchSteps.hidden=false;prevMatch.disabled=nextMatch.disabled=!bodyMatches.length;
+  const total=bodyMatches.length+(bodyTruncated?'+':'');
+  const navPart=lastNavHits?' · 导航 '+lastNavHits:'';
+  if(bodyMatches.length){
+   result.textContent=(bodyIndex>=0?'正文 '+(bodyIndex+1)+' / '+total:'正文 '+total+' 处')+navPart;
+  }else if(lastNavHits){
+   result.textContent='导航 '+lastNavHits+' · 正文 0';
+  }else{
+   result.textContent='未找到匹配';
+  }
+ };
+ const refreshNavFilter=lowerQuery=>{
   const active=objectNav?.mode||'order';
-  let hits=new Set();
+  const hits=new Set();
+  syncOutline(lowerQuery,hits);
   for(const link of navLinks){
+   if(headingLinkSet.has(link))continue;
    const target=doc.getElementById(link.getAttribute('href').slice(1));
-   const show=(!notebook||notebook.allows(target,link.className.includes('hrs-reader-level-')))&&(!query||link.textContent.toLocaleLowerCase().includes(query));
+   const show=(!notebook||notebook.allows(target,link.className.includes('hrs-reader-level-')))&&(!lowerQuery||link.textContent.toLocaleLowerCase().includes(lowerQuery));
    link.hidden=!show;
-   if(show&&query&&(!link.dataset.readerMode||link.dataset.readerMode===active))hits.add(link.getAttribute('href'));
+   if(show&&lowerQuery&&(!link.dataset.readerMode||link.dataset.readerMode===active))hits.add(link.getAttribute('href'));
   }
   if(objectNav){
-   if(query&&priorTypeOpen===null)priorTypeOpen=Object.fromEntries(Object.entries(objectNav.typeGroups).map(([name,group])=>[name,group.detail.open]));
+   if(lowerQuery&&priorTypeOpen===null)priorTypeOpen=Object.fromEntries(Object.entries(objectNav.typeGroups).map(([name,group])=>[name,group.detail.open]));
    for(const [type,group] of Object.entries(objectNav.typeGroups)){
     const any=[...group.entries.querySelectorAll('a')].some(link=>!link.hidden);
     group.detail.hidden=!any;
-    if(query&&any)group.detail.open=true;
-    if(!query&&priorTypeOpen!==null)group.detail.open=priorTypeOpen[type];
+    if(lowerQuery&&any)group.detail.open=true;
+    if(!lowerQuery&&priorTypeOpen!==null)group.detail.open=priorTypeOpen[type];
    }
-   if(!query)priorTypeOpen=null;
+   if(!lowerQuery)priorTypeOpen=null;
   }
-  result.textContent=query?hits.size+' 个导航匹配 · 回车查正文':'';
+  lastNavHits=hits.size;
+  return hits.size;
  };
- if(objectNav)objectNav.refreshSearch=refreshSearch;
+ const refreshBodyMatches=query=>{
+  bodyIndex=-1;
+  if(!query){bodyMatches=[];bodyTruncated=false;clearBodyHighlights();return;}
+  const found=findBodyMatches(doc,article,query);
+  bodyMatches=found.matches;bodyTruncated=found.truncated;
+  paintBodyHighlights();
+ };
+ const refreshSearch=()=>{
+  const query=search.value.trim();
+  const clearing=hadSearchQuery&&!query;
+  hadSearchQuery=!!query;
+  refreshNavFilter(query.toLocaleLowerCase());
+  refreshBodyMatches(query);
+  updateSearchStatus(query);
+  if(clearing){
+   const reveal=()=>{
+    // The native search control may finish moving the caret after input.
+    if(search.value.trim())return;
+    if(rawTargetId)updateActive(rawTargetId);
+    else syncReadingPosition();
+    headings.reveal();objects.reveal();
+   };
+   if(root.requestAnimationFrame)root.requestAnimationFrame(reveal);
+   else reveal();
+  }
+ };
+ const stepBody=delta=>{
+  const query=search.value.trim();if(!query)return;
+  if(!bodyMatches.length||!bodyMatches[Math.max(0,bodyIndex)]?.range.startContainer.isConnected)refreshBodyMatches(query);
+  if(!bodyMatches.length){updateSearchStatus(query);return;}
+  bodyIndex=bodyIndex<0?(delta<0?bodyMatches.length-1:0):(bodyIndex+delta+bodyMatches.length)%bodyMatches.length;
+  const range=bodyMatches[bodyIndex].range;
+  const host=range.startContainer.nodeType===1?range.startContainer:range.startContainer.parentElement;
+  for(let ancestor=host;ancestor&&article.contains(ancestor);ancestor=ancestor.parentElement)if(ancestor.tagName==='DETAILS')ancestor.open=true;
+  if(typeof root.Highlight==='function'&&root.CSS?.highlights){
+   paintBodyHighlights();
+  }else{
+   const selection=root.getSelection?.();
+   if(selection){selection.removeAllRanges();selection.addRange(range);}
+  }
+  const heading=findEnclosingHeading(host);
+  clickedTarget=heading?heading.id:null;
+  if(heading)updateActive(heading.id);
+  const rect=range.getBoundingClientRect?.();
+  if(rect&&(rect.width||rect.height))root.scrollTo({top:Math.max(0,root.scrollY+rect.top-root.innerHeight/2+rect.height/2),behavior:'smooth'});
+  else host?.scrollIntoView({block:'center',behavior:'smooth'});
+  updateSearchStatus(query);
+ };
+ if(objectNav)objectNav.refreshSearch=()=>{
+  const query=search.value.trim();
+  refreshNavFilter(query.toLocaleLowerCase());updateSearchStatus(query);
+  objects.reveal();
+ };
  if(!originalDocs&&profile==='free'){
   notebook=notebookReader(doc,article,tools,outline,{show,showEquations,onChange:entries=>{
-   clickedTarget=null;visibleReadingTargets.clear();
+   clickedTarget=null;cachedAllowedOutline=null;
    const titles=new Map(outline.map(h=>[h.id,h.node.textContent.trim()]));
    if(objectNav){
     objectNav.objects=objectOutline(article,entries);
     for(const item of objectNav.objects)titles.set(item.id,item.title);
-    objectNav.section.hidden=!objectNav.objects.some(item=>notebook?.allows(item.element)!==false);
+    allowedObjects=objectNav.objects.filter(item=>notebook?.allows(item.element)!==false);
+    objectNav.section.hidden=!allowedObjects.length;
     for(const [type,group] of Object.entries(objectNav.typeGroups)){
      const count=objectNav.objects.filter(item=>item.type===type&&notebook?.allows(item.element)!==false).length;
      group.detail.querySelector('summary').textContent=({figure:'图',table:'表',equation:'公式'}[type])+'（'+count+'）';
@@ -1051,27 +1565,24 @@ function mount(doc=root.document){
    }
    for(const link of navLinks){const title=titles.get(link.getAttribute('href').slice(1));if(title){link.textContent=title;link.title=title;}}
    refreshSearch();
+   // A depth change can hide the active heading without moving the viewport.
+   queueReadingSync();
   }});
   notebook?.apply();
+ }else{
+  syncOutline('');
  }
  search.addEventListener('input',refreshSearch);
+ prevMatch.addEventListener('click',()=>stepBody(-1));
+ nextMatch.addEventListener('click',()=>stepBody(1));
  search.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&search.value){event.preventDefault();search.value='';refreshSearch();return;}
   if(event.key!=='Enter')return;event.preventDefault();
-  const query=search.value.trim().toLocaleLowerCase();if(!query)return;
-  const walker=doc.createTreeWalker(article,root.NodeFilter.SHOW_TEXT);let found=null,node;
-  while((node=walker.nextNode())){
-   if(node.parentElement?.closest('script,style,svg,.hrs-code-head,.hrs-block-times,[data-hrs-topic-hidden]'))continue;
-   const pos=node.textContent.toLocaleLowerCase().indexOf(query);if(pos>=0){found={node,pos};break;}
-  }
-  if(!found){result.textContent='正文未找到此文字';return;}
-  const selection=root.getSelection?.();if(selection){const range=doc.createRange();
-   range.setStart(found.node,found.pos);range.setEnd(found.node,Math.min(found.node.length,found.pos+query.length));
-   selection.removeAllRanges();selection.addRange(range);}
-  found.node.parentElement?.scrollIntoView({block:'center',behavior:'smooth'});
-  result.textContent='已定位正文匹配项';
+  stepBody(event.shiftKey?-1:1);
  });
  installCodeCards(doc,article);
  installTableCards(doc,article);
+ root.ReportReferencePreview?.attach(article);
  const overlay=docElement(doc,'div','hrs-reader-lightbox');overlay.hidden=true;
  overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','查看图片');
  const close=makeButton(doc,'×','hrs-reader-lightbox-close','关闭图片放大');
@@ -1099,6 +1610,7 @@ function mount(doc=root.document){
     if(!source)return;
     const showing=source.hidden;source.hidden=!showing;table.hidden=showing;
     action.textContent=showing?'查看表格':'查看 MD';action.setAttribute('aria-pressed',String(showing));
+    const q=search.value.trim();if(q){refreshBodyMatches(q);updateSearchStatus(q);}
    }else{
     try{
      const ok=await copyText(doc,tableToTSV(table));action.textContent=ok?'已复制 TSV':'复制失败';
@@ -1114,7 +1626,9 @@ function mount(doc=root.document){
     pre.hidden=!pre.hidden;
     const lines=(panel.querySelector('pre code')?.textContent||'').split('\n').length;
     button.textContent=pre.hidden?'展开 · '+lines+' 行':'折叠';
-    button.setAttribute('aria-expanded',String(!pre.hidden));return;
+    button.setAttribute('aria-expanded',String(!pre.hidden));
+    const q=search.value.trim();if(q){refreshBodyMatches(q);updateSearchStatus(q);}
+    return;
    }
    try{
     const ok=await copyText(doc,panel.querySelector('pre code')?.textContent||'');
@@ -1136,27 +1650,15 @@ function mount(doc=root.document){
    image.setAttribute('role','button');image.setAttribute('aria-label','放大图片：'+(image.alt||'图片'));
    image.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();image.click();}});}
  }
- if('IntersectionObserver' in root&&(outline.length||objectNav?.objects.length)){
-  readingObserver=new root.IntersectionObserver(entries=>{
-   for(const entry of entries){
-    if(!navLinks.some(link=>link.getAttribute('href')==='#'+entry.target.id))continue;
-    if(entry.isIntersecting)visibleReadingTargets.set(entry.target,true);
-    else visibleReadingTargets.delete(entry.target);
-   }
-   // Both the chronological and type navigation share the same stable anchor.
-   // During programmatic navigation callbacks only refresh the visible set;
-   // the explicit user's choice continues to own the active highlight.
-   syncReadingPosition();
-  },{rootMargin:'-10% 0px -72% 0px'});
-  for(const item of outline)readingObserver.observe(item.node);
-  if(objectNav)for(const item of objectNav.objects)readingObserver.observe(item.element);
-  let scrollQueued=false;
-  root.addEventListener('scroll',()=>{
-   if(clickedTarget||scrollQueued)return;
-   scrollQueued=true;
-   const run=()=>{scrollQueued=false;syncReadingPosition();};
-   if(root.requestAnimationFrame)root.requestAnimationFrame(run);else run();
-  },{passive:true});
+ if(outline.length||objectNav){
+  // Layout changes (including images loading) and scroll use one frame budget.
+  if('IntersectionObserver' in root){
+   const observer=new root.IntersectionObserver(queueReadingSync);
+   for(const item of outline)observer.observe(item.node);
+   if(objectNav)for(const item of objectNav.objects)observer.observe(item.element);
+  }
+  root.addEventListener('scroll',queueReadingSync,{passive:true});
+  queueReadingSync();
  }
  return {article,outline,navigation:navLinks.length,tools,lightbox:overlay,objectNav,version:VERSION};
 }

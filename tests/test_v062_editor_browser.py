@@ -94,7 +94,7 @@ class EditorFeedback(ManualService):
         box=self.page.locator('#preview-content .hrs-task-checkbox');self.assertTrue(box.is_disabled())
         self.assertEqual(value(self.page),TEXT)
         self.page.locator('[data-view=split]').click()
-        self.page.locator('#preview-content table').dblclick()
+        self.page.locator('#preview-content table').dblclick(modifiers=['Shift'])
         self.page.wait_for_selector('#modal-layer:not([hidden])')
         self.assertIn('表格',self.page.locator('#modal-title').inner_text())
         self.page.locator('#modal-cancel').click()

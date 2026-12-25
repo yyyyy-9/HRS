@@ -39,7 +39,7 @@ class TablePosition(ManualService):
                 self.page.wait_for_timeout(350)
                 before=self.position()
                 self.assertTrue(140<=before['top']<=160,before)
-                wrap.locator('td').first.dblclick()
+                wrap.locator('td').first.dblclick(modifiers=['Shift'])
                 opened=self.position()
                 self.page.get_by_role('button', name='所有列水平居中', exact=True).click()
                 self.page.locator('#modal-ok').click()

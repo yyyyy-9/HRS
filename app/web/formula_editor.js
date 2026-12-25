@@ -192,6 +192,76 @@ function draftHistory(initial,changed){
   }
  };
 }
+function visualField(parent){
+ const math=document.createElement('math-field');
+ math.setAttribute('math-virtual-keyboard-policy','manual');math.setAttribute('aria-label','可视公式编辑');
+ math.style.visibility='hidden';math.smartMode=false;math.removeExtraneousParentheses=false;
+ parent.append(math);math.menuItems=[];
+ math.keybindings=math.keybindings.filter(binding=>!(Array.isArray(binding.command)?binding.command[0]:binding.command)?.includes('VirtualKeyboard'));
+ return math;
+}
+function navigation(math,activate,history,remember){
+ let verticalMove;
+ const stop=pointerSelection(math,()=>{verticalMove=null;history.boundary();activate();});
+ math.onfocus=activate;
+ math.addEventListener('keydown',event=>{
+  if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','Tab'].includes(event.key))history.boundary();
+  verticalMove=pairedScriptMove(math,event,verticalMove);
+  if(verticalMove)remember();
+ },true);
+ math.addEventListener('input',()=>{verticalMove=null;});
+ return stop;
+}
+function setVisual(math,tex){
+ let sourceOnly=/\\(?:def|gdef|edef|newcommand|renewcommand|DeclareMathOperator|require|label)\b/.test(tex);
+ try{
+  math.setValue(ReportEquations.presentation(tex).tex,{silenceNotifications:true});
+  sourceOnly=sourceOnly||!!math.errors?.length;
+ }catch{sourceOnly=true;}
+ math.readOnly=sourceOnly;
+ return !sourceOnly;
+}
+// Inline and detailed editing use the same navigation and draft semantics.
+// Never serialize an untouched formula through MathLive.
+async function mount(parent,original,session){
+ await load();
+ if(!session.alive())return;
+ const math=visualField(parent);
+ if(!setVisual(math,original))return session.expand();
+ const initial=math.getValue('latex'),tags=ReportEquations.presentation(original).tags;
+ let composing=false;
+ const read=()=>{
+  const tex=math.getValue('latex');
+  return tex===initial?original:tex+(tags.length?'\n'+tags.join('\n'):'');
+ };
+ const snapshot=()=>({side:'visual',visual:math.selection,tex:read()});
+ const history=draftHistory(snapshot(),()=>{});
+ session.read=()=>{
+  const tex=read();if(tex===original)return original;
+  if(!tex.trim()||math.errors?.length||/\\placeholder\b/.test(tex))throw Error('请补全公式或按 Esc 取消');
+  root.ReportMathTypeset.checkTeX(tex);return tex;
+ };
+ const remember=()=>history.remember(snapshot());
+ session.cleanup=navigation(math,()=>{},history,remember);
+ const step=direction=>{
+  const item=history.step(direction,snapshot());
+  if(item){setVisual(math,item.tex);math.selection=item.visual;}
+ };
+ math.addEventListener('keydown',e=>{
+  if(composing||e.isComposing||!(e.ctrlKey||e.metaKey)||e.altKey||!['z','y'].includes(e.key.toLowerCase()))return;
+  e.preventDefault();e.stopImmediatePropagation();step(e.shiftKey||e.key.toLowerCase()==='y'?1:-1);
+ },true);
+ math.addEventListener('beforeinput',e=>{
+  if(composing)return;
+  if(/^history(Undo|Redo)$/.test(e.inputType)){e.preventDefault();step(e.inputType==='historyUndo'?-1:1);return;}
+  remember();
+ });
+ math.addEventListener('compositionstart',()=>{composing=true;history.boundary();});
+ math.addEventListener('compositionend',()=>{composing=false;history.record(snapshot());});
+ math.addEventListener('input',e=>{if(!composing)history.record(snapshot(),e.inputType||'math');});
+ await document.fonts.ready;
+ if(session.alive()){math.style.visibility='';math.dataset.ready='1';math.focus({preventScroll:true});}
+}
 async function open({modal,tex,id,display,validate,render}){
  let field,idField,math,status,example,stopSelection,clock=0,serial=0,disposed=false,active='source',synchronizing=false,sourceDirty=false;
  let original=tex,draft=tex,history,undo,redo,scope,paintDraft,composing=false,toolDepth=0,inputKey=null,restoreVersion=0;
@@ -322,13 +392,9 @@ async function open({modal,tex,id,display,validate,render}){
    function syncVisual(){
     if(!math||!sourceDirty)return;
     sourceDirty=false;
-    let sourceOnly=/\\(?:def|gdef|edef|newcommand|renewcommand|DeclareMathOperator|require|label)\b/.test(field.value);
     synchronizing=true;
-    try{
-     math.setValue(ReportEquations.presentation(field.value).tex,{silenceNotifications:true});
-     sourceOnly=sourceOnly||!!math.errors?.length;
-    }catch{sourceOnly=true;}finally{synchronizing=false;}
-    if(math.readOnly!==sourceOnly)math.readOnly=sourceOnly;
+    let sourceOnly;
+    try{sourceOnly=!setVisual(math,field.value);}finally{synchronizing=false;}
     selectAll.disabled=math.readOnly||math.dataset.ready!=='1';
     status.textContent=sourceOnly?'此写法请在LaTeX源码中编辑；原文完整保留。':'可点击分子、分母、上下标等位置直接编辑；也可在下方输入LaTeX。';
    }
@@ -362,21 +428,11 @@ async function open({modal,tex,id,display,validate,render}){
    void paintExample();
    load().then(async()=>{
     if(disposed||!visual.isConnected)return;
-    math=document.createElement('math-field');math.setAttribute('math-virtual-keyboard-policy','manual');math.setAttribute('aria-label','可视公式编辑');
-    math.style.visibility='hidden';math.smartMode=false;math.removeExtraneousParentheses=false;visual.append(math);math.menuItems=[];
-    math.keybindings=math.keybindings.filter(binding=>!(Array.isArray(binding.command)?binding.command[0]:binding.command)?.includes('VirtualKeyboard'));
-    let verticalMove;
+    math=visualField(visual);
     const activate=()=>{if(active!=='visual')history.boundary();active='visual';syncVisual();};
-    // MathLive may focus its internal input on a later task. A pointer tool
-    // action immediately after clicking the formula already targets this field.
-    stopSelection=pointerSelection(math,()=>{verticalMove=null;history.boundary();activate();});math.onfocus=activate;
-    math.addEventListener('keydown',event=>{
-     if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','Tab'].includes(event.key))history.boundary();
-     verticalMove=pairedScriptMove(math,event,verticalMove);
-     if(verticalMove)remember();
-    },true);
+    stopSelection=navigation(math,activate,history,remember);
     math.addEventListener('input',()=>{
-     if(synchronizing||disposed)return;verticalMove=null;sourceDirty=false;
+     if(synchronizing||disposed)return;sourceDirty=false;
      const tags=ReportEquations.presentation(field.value).tags;
      field.value=math.getValue('latex')+(tags.length?'\n'+tags.join('\n'):'');draft=field.value;field._formulaStops=null;record(inputKey);schedulePaint();
     });
@@ -393,5 +449,5 @@ async function open({modal,tex,id,display,validate,render}){
   }
  });}finally{dispose();}
 }
-root.ReportFormulaEditor={open,load};
+root.ReportFormulaEditor={open,load,mount};
 })(window);

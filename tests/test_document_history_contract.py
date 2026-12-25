@@ -155,6 +155,64 @@ class DocumentHistoryContract(unittest.TestCase):
             )
             self.assertEqual(md_read['markdown'], '# Direct\r\n\r\nLine 1\r\n')
 
+    def test_diff_context_hunks_heading_labels_and_validation(self):
+        from document_history import _diff, inspect_document
+
+        old = (
+            '# 报告标题\n'
+            '## 第一章 引言\n'
+            '```md\n'
+            '## 代码块内假标题\n'
+            '```\n'
+            '第一行上下文。\n'
+            '第二行上下文。\n'
+            '旧参数 10 nm。\n'
+            '第三行上下文。\n'
+            '第四行上下文。\n'
+            '第五行分隔。\n'
+            '第六行分隔。\n'
+            '## 第二章 结论 {#sec-end}\n'
+            '尾段上文。\n'
+            '尾段旧文。\n'
+        )
+        new = old.replace('旧参数 10 nm。', '新参数 12 nm。').replace('尾段旧文。\n', '')
+        diff = _diff(old, new, context=2)
+        self.assertEqual((diff['removed'], diff['added'], diff['clipped']), (2, 1, False))
+        hunks = [row for row in diff['rows'] if row[0] == '@']
+        self.assertEqual(len(hunks), 2)
+        # First hunk must attribute to ## 第一章 引言 (NOT the fenced-code fake heading).
+        self.assertIn('## 第一章 引言', hunks[0][2])
+        self.assertEqual(hunks[0][1], 8)
+        # Second hunk (deletion at EOF) must attribute to ## 第二章 结论 (without {#sec-end}) and clamp anchor cleanly.
+        self.assertIn('## 第二章 结论', hunks[1][2])
+        self.assertNotIn('{#sec-end}', hunks[1][2])
+        self.assertLessEqual(hunks[1][1], len(new.splitlines()))
+        ctx_texts = [row[2] for row in diff['rows'] if row[0] == ' ']
+        self.assertIn('第一行上下文。', ctx_texts)
+        self.assertIn('第三行上下文。', ctx_texts)
+        self.assertIn('尾段上文。', ctx_texts)
+        # HRS-2.10.1: use each edit's current coordinates, even inside one hunk.
+        self.assertEqual(diff['removed_targets'], {8: 8, 15: 14})
+        merged = _diff('a\nb\nc\nd\ne\nf\ng\n', 'a\nB\nd\nE\nF\ng\n', context=2)
+        self.assertEqual(merged['removed_targets'], {2: 2, 3: 2, 5: 4, 6: 5})
+        self.assertEqual(_diff('a\nb\nc', 'a\nc', context=2)['removed_targets'], {2: 2})
+        self.assertEqual(_diff('a\nb', '', context=2)['removed_targets'], {1: 1, 2: 1})
+
+        # Invalid context values are rejected at API boundary.
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = Path(tmp).resolve()
+            report = proj / 'report.md'
+            report.write_text(old, encoding='utf8')
+            server = SimpleNamespace(
+                project_path=lambda doc_id: proj,
+                source_path=lambda doc_id: report,
+            )
+            for bad in (-1, 6, True, '2'):
+                with self.assertRaisesRegex(ValueError, '上下文'):
+                    inspect_document(server, 'a' * 32, {'action': 'compare', 'version': 'disk', 'markdown': new, 'context': bad})
+            ok = inspect_document(server, 'a' * 32, {'action': 'compare', 'version': 'disk', 'markdown': new, 'context': 2})
+            self.assertEqual([r for r in ok['rows'] if r[0] == '@'][0][1], 8)
+
 
 if __name__ == '__main__':
     unittest.main()

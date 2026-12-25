@@ -2,6 +2,60 @@
 (function(root){
 'use strict';
 
+// One in-flight write per session. Explicit flushes and autosave share the
+// same promise; a busy writer retains only the newest requested snapshot.
+function draftScheduler({state,write,payload,accept,refresh,notify,composing}){
+ const idleMs=1150,maxWaitMs=6000;
+ let timer=null,firstChange=null,writer=null;
+ const current=w=>w.session===state.session&&w.id===state.draftId;
+ const needed=()=>state.dirty||state.draftSeq>0&&state.draftSnapshot?.markdown!==state.md;
+ function cancel(){clearTimeout(timer);timer=null;firstChange=null;}
+ function schedule(){
+  if(!needed()||state.saving){cancel();return;}
+  const now=performance.now();firstChange??=now;
+  clearTimeout(timer);
+  timer=setTimeout(tick,Math.min(idleMs,Math.max(0,firstChange+maxWaitMs-now)));
+ }
+ function tick(){
+  if(composing()){timer=setTimeout(tick,200);return;}
+  queue();
+ }
+ async function drain(w){
+  try{
+   while(w.pending&&current(w)){
+    const args=w.pending;w.pending=null;
+    try{
+     const reply=await write(args);
+     if(!current(w))return;
+     if(!reply.accepted||reply.seq!==args.seq)throw Error('备份版本未确认');
+     state.draftSnapshot={...args,block_timestamps:reply.block_timestamps,markdown_sha256:reply.markdown_sha256};
+     state.draftError=false;accept(reply.block_timestamps,args.markdown);
+    }catch(error){
+     if(!current(w))return;
+     state.draftError=true;notify('恢复草稿保存失败：'+error.message);
+    }
+   }
+  }finally{
+   if(writer===w)writer=null;
+   if(current(w))refresh();
+  }
+ }
+ function queue(){
+  cancel();
+  if(!needed()||state.saving)return state.draftQueue;
+  const args=payload();
+  if(writer&&current(writer)){writer.pending=args;return state.draftQueue;}
+  const w={session:state.session,id:state.draftId,pending:args};
+  writer=w;state.draftQueue=drain(w);refresh();
+  return state.draftQueue;
+ }
+ async function flush(){
+  await queue();
+  if(state.draftError)throw Error('草稿备份失败；可以重试手动保存，但请勿在修复前直接关闭页面');
+ }
+ return {queue,schedule,cancel,flush,needed,writing:()=>!!writer&&current(writer)};
+}
+
 function create(ctx){
  const {$,state,history,editor,preview,operations,api,sourceProjection,sourceTimestamps,objectClipboard,urlColorTheme,freshID}=ctx;
  const reportOriginViews=new Map();
@@ -11,7 +65,22 @@ function create(ctx){
   const host=$('recent-list');
   try{
    const data=await api('/api/recent');host.replaceChildren();
-   if(!data.documents.length){host.textContent='暂无已保存的文档';host.className='recent-list muted';return;}
+   for(const issue of data.recovery||[]){
+    const message=document.createElement('p');
+    message.textContent=(issue.kind==='projects'?'工程':'Markdown')+' · '+issue.message;
+    host.append(message);
+    if(!issue.available)continue;
+    const restore=document.createElement('button');restore.className='recent-doc';restore.textContent='恢复上次有效位置记录';
+    restore.onclick=async()=>{
+     restore.disabled=true;
+     try{
+      await api('/api/locations/restore','POST',{kind:issue.kind},{'X-HRS-Project-Action':'user-action'});
+      await refreshRecent();ctx.toast('已恢复位置记录，原文稿保持不变');
+     }catch(error){restore.disabled=false;ctx.toast(error.message);}
+    };
+    host.append(restore);
+   }
+   if(!data.documents.length&&!host.children.length){host.textContent='暂无已保存的文档';host.className='recent-list muted';return;}
    host.className='recent-list';
    for(const item of data.documents.slice(0,9)){
     const b=document.createElement('button');b.type='button';b.className='recent-doc';
@@ -342,7 +411,7 @@ function create(ctx){
   // Keep autosave active while the destination picker can still be cancelled.
   ctx.cancelDraftTimer();
   const pendingDraft=state.markdownFile&&state.dirty&&state.draftSnapshot?.markdown!==state.md?ctx.queueDraft():state.draftQueue;
-  state.saving=true;const release=operations.acquire({nodes:document.querySelectorAll('[data-insert],#btn-undo,#btn-redo'),editing:true});
+  state.saving=true;const release=operations.acquire({nodes:document.querySelectorAll('[data-insert],[data-list-style],#btn-undo,#btn-redo'),editing:true});
   ctx.updateDirty();
   let acknowledged=false,conflict=false,notices=[];
   try{
@@ -516,7 +585,7 @@ function create(ctx){
 
  async function importFile(file,{prepared=null}={}){
   try{
-   let md,assets={},sourceTemplate='engineering',archiveVersion=null;
+   let md,assets={},sourceTemplate='engineering',archiveVersion=null,replaced=0;
    if(prepared){
     md=prepared.markdown;assets=prepared.assets;
     file._hrsRenderProfile='free';file._hrsRenderOptions=root.ReportProfile.newOptions('free');file._hrsColorTheme=state.colorTheme;
@@ -526,7 +595,18 @@ function create(ctx){
     if(!data)throw Error('这不是由本工具导出的可重新编辑 HTML；普通 HTML 自由编辑仍属后续计划');
     const payload=JSON.parse(data.textContent);
     if(payload.format==='html-report-studio-v1'){md=payload.markdown;assets=payload.assets;}
-    else if(payload.format==='html-report-studio-v2'){archiveVersion='v2';const restored=await root.ReportExportArchive.readArchive(payload,doc);md=restored.markdown;assets=restored.assets;}
+    else if(payload.format==='html-report-studio-v2'){
+     archiveVersion='v2';
+     const restored=await root.ReportExportArchive.readArchive(payload,doc,names=>{
+      replaced=names.length;
+      return root.ReportDialogs.confirm(
+       '这些图片与导出时的记录不符，可能被替换或损坏。原图无法从此文件恢复。请核对文件名，仅在确认换图符合预期时继续。\n\n'+
+       names.join('\n')+'\n\n将使用归档中的 Markdown 和当前图片创建新草稿。原 HTML 不会被修改。',
+       {title:replaced+' 张图片未通过归档校验',okText:'用当前图片导入新草稿',danger:true});
+     });
+     if(!restored)return;
+     md=restored.markdown;assets=restored.assets;
+    }
     else throw Error('HTML 源数据版本不兼容');
     sourceTemplate=['engineering','academic','brief','blank'].includes(payload.template)?payload.template:'engineering';
     file._hrsRenderProfile=root.ReportProfile.normalize(payload.renderProfile);file._hrsRenderOptions=root.ReportProfile.normalizeOptions(payload.renderOptions);file._hrsColorTheme=root.ReportTheme.normalize(payload.colorTheme);file._hrsBlockTimestamps=payload.blockTimestamps;
@@ -544,7 +624,7 @@ function create(ctx){
    state.draftId=did;state.draftSeq=res.seq;state.renderProfile=file._hrsRenderProfile||'free';state.renderOptions=root.ReportProfile.normalizeOptions(file._hrsRenderOptions);$('render-profile').value=state.renderProfile;ctx.syncRenderControls();
    await ctx.setColorTheme(root.ReportTheme.normalize(file._hrsColorTheme));
    ctx.changed(md,'import');ctx.acceptTimestamps(res.block_timestamps,md);await ctx.render();
-   ctx.toast('已导入为未保存草稿；按 Ctrl+S 才创建正式报告。');
+   ctx.toast(replaced?'已使用 '+replaced+' 张变更图片导入新草稿。请核对图片，按 Ctrl+S 保存工程后重新导出可回编 HTML。':'已导入为未保存草稿；按 Ctrl+S 才创建正式报告。');
   }catch(e){ctx.toast('导入失败：'+e.message);}
  }
 
@@ -574,7 +654,7 @@ function create(ctx){
  };
 }
 
-const api={create};
+const api={create,draftScheduler};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 root.ReportProjectLifecycle=api;
 })(typeof window!=='undefined'?window:globalThis);

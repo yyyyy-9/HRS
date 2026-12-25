@@ -6,7 +6,7 @@ to a short-lived server-side token. Browser JS may request a selection, but
 cannot manufacture or overwrite an arbitrary absolute path.
 """
 from __future__ import annotations
-from file_io import write_json
+from file_io import write_json, write_new
 from datetime import datetime,timezone
 import hashlib
 import json
@@ -112,25 +112,95 @@ def copy_project_tree(source:Path,target:Path)->int:
     return len(files)
 
 
-class ProjectRegistry:
+class LocationIndex:
+    """An unreadable binding file grants no paths. Recovery is explicit."""
+    def __init__(self, path: Path, field: str):
+        self.path = path
+        self.backup = path.with_name(path.name + '.last-good')
+        self.field = field
+        self.problem = ''
+        self.damaged = None
+        self.mapping = self._load()
+
+    def _read(self, path):
+        if is_link(path.parent) or is_link(path):
+            raise ValueError('位置索引不能是链接')
+        return path.read_bytes()
+
+    def _decode(self, raw):
+        obj = json.loads(raw.decode('utf-8'))
+        if not isinstance(obj, dict) or not isinstance(obj.get(self.field), dict):
+            raise ValueError('位置索引格式错误')
+        if type(obj.get('version')) is not int or obj['version'] != REGISTRY_VERSION:
+            raise RuntimeError('位置索引版本不兼容，请使用配套版本打开')
+        for key, value in obj[self.field].items():
+            if not SAFE_ID.fullmatch(key) or not isinstance(value, str) or not Path(value).is_absolute() or '\0' in value:
+                raise ValueError('位置索引含无效绑定')
+        return obj[self.field]
+
+    def _load(self):
+        try:
+            raw = self._read(self.path)
+        except FileNotFoundError:
+            return {}
+        except (OSError, ValueError):
+            self.problem = '位置索引无法读取，请检查文件权限和路径'
+            return {}
+        try:
+            return self._decode(raw)
+        except RuntimeError as error:
+            self.problem = str(error)
+        except (ValueError, RecursionError):
+            self.damaged = raw
+            self.problem = '位置记录损坏，原文稿不受影响。可重新选择原文件或工程'
+        return {}
+
+    def recovery(self):
+        if not self.problem:
+            return None
+        available = False
+        if self.damaged is not None:
+            try:
+                self._decode(self._read(self.backup))
+                available = True
+            except (ValueError, RuntimeError, OSError):
+                pass
+        return {'kind': self.field, 'message': self.problem, 'available': available}
+
+    def restore(self):
+        if self.damaged is None:
+            raise ValueError('没有待恢复的位置记录')
+        self.store(self._decode(self._read(self.backup)))
+
+    def store(self, mapping):
+        if self.damaged is not None:
+            if self._read(self.path) != self.damaged:
+                raise ValueError('位置索引已经变化，请重新启动后确认')
+            copy = self.path.with_name(self.path.name + '.damaged-' + secrets.token_hex(6))
+            write_new(copy, self.damaged)
+        elif self.problem:
+            raise ValueError(self.problem)
+        if is_link(self.path.parent) or is_link(self.path):
+            raise ValueError('位置索引不能是链接')
+        data = {'version': REGISTRY_VERSION, self.field: mapping}
+        write_json(self.path, data)
+        self.mapping = mapping
+        self.damaged = None
+        self.problem = ''
+        # Failure to mirror a successful registration must not undo that binding.
+        try:
+            if not is_link(self.backup):
+                write_json(self.backup, data)
+        except OSError:
+            import warnings
+            warnings.warn('位置记录已保存，但未能更新恢复副本', RuntimeWarning)
+
+
+class ProjectRegistry(LocationIndex):
     def __init__(self,workspace:Path):
         self.workspace=Path(workspace).resolve()
-        self.path=self.workspace/'.registered-projects.json'
         self.selected={}
-        self.mapping=self._load()
-
-    def _load(self)->dict:
-        if not self.path.exists():return {}
-        try:obj=json.loads(self.path.read_text(encoding='utf-8'))
-        except (ValueError,OSError) as exc:raise RuntimeError('项目位置索引损坏，请先备份：'+str(self.path)) from exc
-        if obj.get('version')!=REGISTRY_VERSION or not isinstance(obj.get('projects'),dict):
-            raise RuntimeError('项目索引版本不兼容')
-        result={}
-        for key,value in obj['projects'].items():
-            if not SAFE_ID.fullmatch(key) or not isinstance(value,str) or not Path(value).is_absolute():
-                raise RuntimeError('项目索引中包含无效路径')
-            result[key]=value
-        return result
+        super().__init__(self.workspace/'.registered-projects.json','projects')
 
     def lookup(self,doc_id:str)->Path|None:
         path=self.mapping.get(doc_id)
@@ -143,15 +213,7 @@ class ProjectRegistry:
         for old_id,old_path in self.mapping.items():
             if old_id!=doc_id and Path(old_path)==validated:
                 raise ValueError('目标目录已经被其他项目绑定')
-        before=self.mapping.copy()
-        self.mapping[doc_id]=str(validated)
-        try:
-            self._atomic_json({'version':REGISTRY_VERSION,'projects':self.mapping})
-        except Exception:
-            self.mapping=before;raise
-
-    def _atomic_json(self,data):
-        write_json(self.path, data)
+        self.store({**self.mapping,doc_id:str(validated)})
 
     def new_selection(self,action:str,doc_id:str,parent:Path,name:str)->dict:
         name=validate_project_name(name)

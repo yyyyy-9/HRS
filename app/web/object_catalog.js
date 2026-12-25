@@ -26,9 +26,14 @@ function tableValidate(obj){
  if(obj.verticalAlign!==undefined&&!['top','middle','bottom'].includes(obj.verticalAlign))throw Error('单元格垂直对齐属性无效');
  return obj;
 }
+function displayWidth(value){
+ if(value!==undefined&&(!Number.isInteger(value)||value<10||value>100))throw Error('图宽应为 10 到 100 的整数百分比');
+ return value;
+}
 function figureValidate(obj){
  if(!obj||obj.schema!=='report-figure-v1'||typeof obj.id!=='string'||!/^fig-[A-Za-z0-9_-]{1,60}$/.test(obj.id)||typeof obj.caption!=='string'||obj.caption.length>300)throw Error('图形对象 ID 或图题格式无效');
  if(obj.kind==='image'){
+  displayWidth(obj.displayWidth);
   if(!paths.normalize(obj.src)||paths.normalize(obj.src)!==obj.src||(obj.alt!==undefined&&(typeof obj.alt!=='string'||obj.alt.length>300)))throw Error('图片路径/说明无效');
   if(obj.vectorSource!==undefined){
    const match=obj.vectorSource.match(/^assets\/([a-f0-9]{16})\.emf$/i);
@@ -147,12 +152,12 @@ function validObject(language,obj){
   return true;
  }catch{return false;}
 }
-function captionDisplay(caption,prefix=''){
+function captionDisplay(caption,label){
  let content=caption.querySelector('.hrs-caption-content');
  if(!content){content=caption.ownerDocument.createElement('span');content.className='hrs-caption-content';content.textContent=caption.dataset.captionText||'';caption.replaceChildren(content);}
  let number=caption.querySelector('.hrs-caption-number');
  if(!number){number=caption.ownerDocument.createElement('span');number.className='hrs-caption-number';caption.prepend(number);}
- number.textContent=prefix;
+ number.textContent=label?label+(caption.dataset.captionText?'  ':''):'';
 }
 function captionCopy(target,caption){
  target.replaceChildren(...[...caption.childNodes].map(n=>n.cloneNode(true)));
@@ -202,7 +207,7 @@ function tableChrome(article,profile='engineering',editTable=null,entries=indexD
   let menu=tools.querySelector('.hrs-table-menu');
   if(!free){
    if(menu){const actions=tools.ownerDocument.createElement('div');actions.className='hrs-table-actions';
-    for(const button of menu.querySelectorAll('button:not([data-table-edit])'))actions.append(button);menu.replaceWith(actions);}
+    for(const button of menu.querySelectorAll('button'))actions.append(button);menu.replaceWith(actions);}
    continue;
   }
   if(!menu){
@@ -230,7 +235,7 @@ function applyDisplay(article,show=true,showEquations=false,entries=indexDOM(art
   list.push(link);
  }
  for(const entry of entries.items){
-  const links=entry.id?xrefsByHref.get('#object-'+entry.id):null;
+  const links=entry.id&&entry.valid&&!entry.duplicate?xrefsByHref.get('#object-'+entry.id):null;
   if(entry.kind==='equation'){
    entry.node.querySelectorAll('.equation-number').forEach(n=>n.hidden=!showEquations);
    if(links)for(const link of links)link.textContent=showEquations?entry.label:'该公式';
@@ -241,13 +246,13 @@ function applyDisplay(article,show=true,showEquations=false,entries=indexDOM(art
   const fallback=entry.kind==='figure'?'图':'表';
   const text=caption?.dataset.captionText??'';
   const name=entry.kind==='table'?tableName(entry.node):(text||fallback);
-  if(caption)captionDisplay(caption,show?entry.label+(text?'  ':''):'');
+  if(caption)captionDisplay(caption,show?entry.label:null);
   if(links)for(const link of links)link.textContent=show?entry.label:name;
  }
  article.querySelectorAll('.report-table-wrap').forEach(tableHeading);
  return entries;
 }
-const api={tableValidate,figureValidate,validObject,headingNumbers,numbering,indexDOM,indexSource,sourceTexts,captionDisplay,tableHeading,tableHeaderName,tableName,objectTitle,tableChrome,applyDisplay};
+const api={displayWidth,tableValidate,figureValidate,validObject,headingNumbers,numbering,indexDOM,indexSource,sourceTexts,captionDisplay,tableHeading,tableHeaderName,tableName,objectTitle,tableChrome,applyDisplay};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 root.ReportObjectCatalog=api;
 })(typeof window!=='undefined'?window:globalThis);

@@ -1,11 +1,13 @@
 # HTML Report Studio 模块说明
 
+分屏由 preview_editor 识别编辑目标并同步选区。preview_flow 处理段落、标题与列表的键盘操作。preview_objects 管理单个对象的输入、校验、确认与取消。所有修改回到同一份 Markdown 和文稿历史，公式原位编辑与完整窗口共用 formula_editor。
+
 预览提交由preview_commit统一保留节点、清理失效间隔；不能把移入的相邻节点再当成待清理游标。文稿撤销沿原快照与时间元数据，源码编辑从 CodeMirror 事务记录改动区间和前后选区。其它整稿修改由 SourceMap 定位。source_projection 独立标记并按需滚动源码，分屏在最新预览提交后标出对应块。离线Reader消费导出时原notebook索引的DOM归属元数据，筛选专题和目录层级；object_catalog同时持有共享的章节/对象编号函数。筛选只改变显示，不增加解析器或改动源归档，公式号码复用原已生成字形，无需携带数学运行库。
 公式编辑由 formula_editor.js 惰性加载离线 MathLive，等待数学字体就绪后显示。配对上下标移动与结构间隙定位使用 MathLive 的公开接口。固定版本的 MathLive 复用每轮排版的原子节点索引，选区变化才重绘，范围合并保留单个原子的几何边界。源码包中的 tools/patch_mathlive_selection.py 可从标明摘要的上游包重建该修改。LaTeX 和可视区立即更新同一草稿，MathJax 排版示例合并连续输入，丢弃过期任务。report_equations.presentation 处理显示副本的显式 tag。section_operations（Python/JavaScript）各自消费已有 IR/SourceMap，提供章节范围与操作。outline_tree 只在树结构变化时重建节点，普通输入更新位置与文字。text_snippets 在用户数据区保存声明式内容，插入复用对象粘贴，引用沿原定位链。
 
 ## 统一定义与派生缓存
 
-`document_history.py` 通过文档 ID 读取磁盘稿及 `project_commit` 枚举、校验的备份。浏览器的 `document_history.js` 保持只读对照，用户明确选择后调用原载入或编辑事务。磁盘内容摘要和当前会话共同限制异步结果的有效范围。`object_navigation.js` 只消费渲染目录、专题投影和 SourceMap，不另建正文索引。
+`document_history.py` 通过文档 ID 读取磁盘稿及 `project_commit` 枚举、校验的备份。浏览器的 `document_history.js` 保持只读对照，用户明确选择后调用原载入或编辑事务。磁盘内容摘要和当前会话共同限制异步结果的有效范围。`object_navigation.js` 只消费渲染目录、专题投影和 SourceMap，不另建正文索引。`reference_preview.js` 由编辑预览和离线 Reader 共用，通过 Popover API 与 CSS Anchor Positioning 对已渲染的引用与脚注展示只读预览卡，并在旧浏览器中静默降级。
 
 分屏的输入跟随消费已提交预览的同一 SourceMap，`scroll_follow` 仲裁手动滚动与键入定位。引用选择复用对象目录和章节路径，标签与身份分开；新锚点及其引用在同一 CodeMirror 事务提交。
 
@@ -41,7 +43,7 @@ report_workspace.js提供范围/恢复/管理选择与任务进度，report_work
 
 ## 渲染与输出配置
 
-`web/render_profile.js`在原Marked和SourceMap上派生两模式的章号、摘要范围、HTML显示策略及Word装饰降级；编辑器、阅读包与Bridge共用它。`render_profile.py`验证模式与显示选项，并消费既有IR提供工程标题输出检查；文档检查、HTML CLI和Bridge调用同一规则。它们不建立第二份对象IR，不改变内容真源、编号对象身份或资源校验。
+`web/render_profile.js` 在原有 Marked 和 SourceMap 上派生两模式的章号、摘要范围、HTML 显示策略及 Word 装饰降级，编辑器、阅读包和 Bridge 共用它。`render_profile.py` 验证模式与显示选项，按既有 IR 进行工程标题输出检查。文档检查、HTML CLI 和 Bridge 共用这套规则。只有可删除的手工章号才附带 `heading_prefix`，浏览器在单条和批量修改前都核对当前源码。
 
 `web/color_theme.js`与`color_theme.py`消费统一配色目录，管理工程/草稿配置及临时输出覆盖；theme*.css集中颜色，design_tokens.css只维护尺寸结构。表格命名和简洁操作栏在object_catalog.js，Reader由它与report_reader_core.js经原生成器构建。自由HTML任务的localStorage只记录本机阅读状态，不回写源归档；帮助固定蓝色并沿用原Markdown生成器。
 
@@ -55,7 +57,7 @@ report_workspace.js提供范围/恢复/管理选择与任务进度，report_work
 
 ## 内置全文查找
 
-`web/document_search.js`提供非模态Ctrl+F／F3查找栏。源码消费现有完整Markdown字符串，复用SourceBlocks折叠记录和CodeMirror范围／选区；正文消费原预览DOM，跨行内节点建立临时Range，排除隐藏源码及题注镜像重复。查找结果是临时显示状态，不是第二份持久正文或语义解析。`app.js`只负责初始化、视图准备和渲染／修改后的刷新；`document_search.css`仅作用于编辑器查找界面，原Reader／导出CSS和归档语义不变。
+`web/document_search.js`提供非模态Ctrl+F／F3查找栏。源码消费现有完整Markdown字符串，复用SourceBlocks折叠记录和CodeMirror范围／选区；正文消费原预览DOM，跨行内节点建立临时Range并以双层原生 `CSS.highlights`（全部匹配与当前匹配）着色，排除隐藏源码及题注镜像重复。查找结果是临时显示状态，不是第二份持久正文或语义解析。`app.js`只负责初始化、视图准备和渲染／修改后的刷新；`document_search.css`仅作用于编辑器查找界面，原Reader／导出CSS和归档语义不变。
 
 ## 源码操作、笔记与外链
 
@@ -146,7 +148,7 @@ Python 和浏览器各有适应运行环境的解析实现，以现行规范及�
 
 `web/html_exporter.js` 与 `web/app.js` 组织现有渲染、单文件／专题分册 HTML 导出、打印／PDF 快照及导出窗内的可选素材整理流程；`web/export_rendition.js` 处理输出画质，`web/export_archive.js` 构造/读取可回编归档及 SHA-256 校验。导出的单文件 HTML 可以是纯阅读版或可回编版；只有有效可回编归档才能恢复完整源文和必要原件。
 
-`web/report_reader_core.js` 与对象目录、生成的product_settings及color_theme经 `tools/build_reader_bundle.js` 生成 `web/report_reader.js`，提供目录、搜索、对象导航、复制/折叠、图片放大和离线配色。color_theme按同一目录封装带选择器的主题CSS，阅读器只切换显示属性；选择按文稿快照存于本地浏览器，不改归档源稿。SVG使用原主题映射和几何，不需要在HTML中附带图形排版引擎。报告目录覆盖H1—H6，锚点在原导出链生成；预览与导出深层标题字号由各自既有CSS按正文基准控制。它增强已渲染 DOM，不修改 Markdown，也不生成 Word 语义。`reading_pack.py` / `web/reading_pack.js` 是独立的只读 ZIP/目录阅读功能，不自动合并当前工程。
+`web/report_reader_core.js` 与对象目录、引用预览卡、生成的product_settings及color_theme经 `tools/build_reader_bundle.js` 生成 `web/report_reader.js`，提供可折叠章节目录树、正文全文搜索（计数、上下跳转与渐进 `CSS.highlights`）、对象导航、引用/脚注悬停预览、复制/折叠、图片放大和离线配色。color_theme按同一目录封装带选择器的主题CSS，阅读器只切换显示属性；选择按文稿快照存于本地浏览器，不改归档源稿。SVG使用原主题映射和几何，不需要在HTML中附带图形排版引擎。报告目录覆盖H1—H6，锚点在原导出链生成；预览与导出深层标题字号由各自既有CSS按正文基准控制。它增强已渲染 DOM，不修改 Markdown，也不生成 Word 语义。`reading_pack.py` / `web/reading_pack.js` 是独立的只读 ZIP/目录阅读功能，不自动合并当前工程。
 
 ## 帮助构建、模块索引与验证入口
 

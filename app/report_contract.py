@@ -1003,6 +1003,33 @@ class _DocumentAnalyzer:
         return self._finalize()
 
 
+_REF_PREFIX_BY_KIND = {'figure': 'fig', 'table': 'tbl', 'equation': 'eq'}
+
+
+def unreferenced_objects(ir: dict[str, Any]) -> list[dict[str, Any]]:
+    """Return uniquely-identified figure/table/equation objects with zero matching body references."""
+    entries = ir.get('objects', {}).get('entries', [])
+    counts = Counter(e.get('id') for e in entries if e.get('id'))
+    result: list[dict[str, Any]] = []
+    for entry in entries:
+        kind = entry.get('kind')
+        prefix = _REF_PREFIX_BY_KIND.get(kind)
+        oid = entry.get('id')
+        if not prefix or not oid or counts[oid] != 1:
+            continue
+        refs = entry.get('referencedBy') or []
+        if not any(r.get('kind') == prefix for r in refs):
+            result.append({
+                'id': oid,
+                'kind': kind,
+                'line': entry['line'],
+                'start': entry['start'],
+                'end': entry['end'],
+                'number': entry.get('number'),
+            })
+    return result
+
+
 def analyze(markdown: str, assets: Path | None = None, *, image_edits=None) -> dict[str, Any]:
     return _DocumentAnalyzer(markdown, assets, image_edits=image_edits).run()
 

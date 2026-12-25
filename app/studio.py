@@ -89,7 +89,7 @@ DOC_ID = re.compile(r'^[a-f0-9]{32}$')
 DRAFT_ID = DOC_ID
 # Byte-exact first-party reader scripts shipped by earlier releases, retained here
 # as an explicit literal set for release-manifest verification and HTML audits.
-LEGACY_READER_SHA256 = {'285059b0e9759a0d2ddcecec186907a17f245fcfb4764251531dff1d868c8461','144e3ee2de81669c83ce3497796f2f7e62d35a9f2ebe044ecfb820e9b79b04d8','81e304255c212aae1ef28dd2e8cb51fc97580aac0c43a601054fcbd23e8958cd','1275a6830b70fb59cf07ac16be15e2dc5ce9c87b2af2345db2c3d2bf27dbeee8','4386a8a446949233a9e5170f96e453eb58e962b876451e4de88501084e0252db','43c2ccdad84ddf525d2b5f4a6bba651c37b94c53d9c65ac28dcd5c8317a3330a','4f06e316f1bdd62d20e5173f56af0ade63b8d9e326918d2b55e3e76ad96e4036','6feb1c196b0f5f231ce9fb11d68642fecd0f810ddf035284902f8778bb4b93b4','764f4333c55c29de9affc2cf53e5322f48443d400ab6cc212e6124812eb74219','782a99c76ee2b047239bc460cca74fc2895e9c275f415f3e967e40eb20a25bde','7f217047cc92ebc99211c63201762a3f89050564c20d5b5b38fb927d77ec74c3','8769a7ce7557c2c68b62c9ac1ec6e03c60c34b65e6757f3cd6121ca080bfe833','906c8d3447b0ccda8b7e71055e3bf7ef66e064506a27d33d05ad5e701a322473','949267a8c0f7b6615f723176597cc68baddfd689f3f964e8715d74d3c6dcc0c5','bb6ecd6c41f23bd618bbf109377f2895ec3fe35fa22c4d96b65da4ea818cb577','bd7ed68acf2f5d849a16142cece55b3bd5efa8dd033cb70ea7fb5d6d6a7344a3','c8ac801ae44f87fd341b1243654f33b8e867f0592e72e95435c35653fae26a97','dc69801f4091638ea113c99e29156ebac1c24ee6711f78d16b28af766f6a32c0','e311b36e32036747723d519fd7d15d341e8d69a494d5642dfa1bccefc035ff1f','e995e95d01162d97e254b75f17d34f9e460c332ef81cf40619091a91db3bc2d5','f478329753af6f59b00426e060dc2c12f95cb0000652433a861d09b0b5cce7ec','f85efdc2182e7b211fec5b39e7a840d3cefdf7ac9bbf03f1b219161ce139d144','302c3ad5d40c53a881a3d1e22d89abc3a01e738157d7e549634e8e2fb260dbc7','f7f6939204542c6bc6c73d4a4a1a57504ee287666baa68ac33f121fd706d692b', '51d2f950a71788019dc6dac978251162f7532b92616649b27985764af8b2b8ab', 'ee15eef0de07cd6999d2d77d36d628a0bef149d9a61d2b2653c4060c4c1d412a'}
+LEGACY_READER_SHA256 = {'e8e7194f525941f5dc7676f006ead0e28a57570140cfc204566ac9d53e490e9c','0f4e02094e983617bde0c338f40faae679f512f3ac9aeb7003195075435f4f09','5e9740ef6c82b0f7b89930b20acd67d9047b7524188c9d44887d73984e6db954','8896897e18bbb62321f4de6d1eaae8f358a48cecaa092f739410bba7a582c742','285059b0e9759a0d2ddcecec186907a17f245fcfb4764251531dff1d868c8461','144e3ee2de81669c83ce3497796f2f7e62d35a9f2ebe044ecfb820e9b79b04d8','81e304255c212aae1ef28dd2e8cb51fc97580aac0c43a601054fcbd23e8958cd','1275a6830b70fb59cf07ac16be15e2dc5ce9c87b2af2345db2c3d2bf27dbeee8','4386a8a446949233a9e5170f96e453eb58e962b876451e4de88501084e0252db','43c2ccdad84ddf525d2b5f4a6bba651c37b94c53d9c65ac28dcd5c8317a3330a','4f06e316f1bdd62d20e5173f56af0ade63b8d9e326918d2b55e3e76ad96e4036','6feb1c196b0f5f231ce9fb11d68642fecd0f810ddf035284902f8778bb4b93b4','764f4333c55c29de9affc2cf53e5322f48443d400ab6cc212e6124812eb74219','782a99c76ee2b047239bc460cca74fc2895e9c275f415f3e967e40eb20a25bde','7f217047cc92ebc99211c63201762a3f89050564c20d5b5b38fb927d77ec74c3','8769a7ce7557c2c68b62c9ac1ec6e03c60c34b65e6757f3cd6121ca080bfe833','906c8d3447b0ccda8b7e71055e3bf7ef66e064506a27d33d05ad5e701a322473','949267a8c0f7b6615f723176597cc68baddfd689f3f964e8715d74d3c6dcc0c5','bb6ecd6c41f23bd618bbf109377f2895ec3fe35fa22c4d96b65da4ea818cb577','bd7ed68acf2f5d849a16142cece55b3bd5efa8dd033cb70ea7fb5d6d6a7344a3','c8ac801ae44f87fd341b1243654f33b8e867f0592e72e95435c35653fae26a97','dc69801f4091638ea113c99e29156ebac1c24ee6711f78d16b28af766f6a32c0','e311b36e32036747723d519fd7d15d341e8d69a494d5642dfa1bccefc035ff1f','e995e95d01162d97e254b75f17d34f9e460c332ef81cf40619091a91db3bc2d5','f478329753af6f59b00426e060dc2c12f95cb0000652433a861d09b0b5cce7ec','f85efdc2182e7b211fec5b39e7a840d3cefdf7ac9bbf03f1b219161ce139d144','302c3ad5d40c53a881a3d1e22d89abc3a01e738157d7e549634e8e2fb260dbc7','f7f6939204542c6bc6c73d4a4a1a57504ee287666baa68ac33f121fd706d692b', '51d2f950a71788019dc6dac978251162f7532b92616649b27985764af8b2b8ab', 'ee15eef0de07cd6999d2d77d36d628a0bef149d9a61d2b2653c4060c4c1d412a', '6fec7835c814eac44a1f4f651f24db29f3f65c013eec5324e2a5a3179edcc393', 'ca15afee5b237346444f31b6c63f34410b69556b86dd750c8e8bec79cefc7da2', 'a81f889785eef2f548088d414c7a530c70fc5f46421d1e2d33af3c6e264f2df5', 'dd623ff2a57aa9dd87e5368e52905452cf9a571f53218ce3560c67e5a80df280', 'a73d6cc06cef8ba22aa8ce1a65a56c35db8760bd6289f8daeb210e510133628a', '1e803f1ac6db22d33f33f118356622d8575fb850f5de612a40ea805a5faff842', '8b18c1f8a59a1ee7ef12a1a87893fc069af4bb5895d5b5c528e59ee90fb3cb91'}
 _STATIC_MIME_TYPES = {
     '.js': 'application/javascript; charset=utf-8',
     '.css': 'text/css; charset=utf-8',
@@ -559,8 +559,6 @@ class Handler(BaseHTTPRequestHandler):
     def _write_draft(self, req: dict):
         did = self.domain.draft_id(req)
         doc_id = self._docid(req)
-        self.server.project_path(doc_id)
-        self.domain.verify_draft_owner(did, doc_id)
         markdown = req.get('markdown')
         seq = req.get('seq')
         template = self._template(req)
@@ -572,11 +570,17 @@ class Handler(BaseHTTPRequestHandler):
         base = req.get('base_revision')
         if not isinstance(base, str) or not re.fullmatch('[a-f0-9]{64}', base):
             raise ValueError('原正式版本绑定无效')
+        # Parsing depends on the submitted text only. Keep ownership, sequence
+        # ordering and the actual file change in one critical section.
+        ir = analyze_report_contract(markdown)
+        with self.server.lock:
+            self.server.project_path(doc_id)
+            result = self._commit_draft(req, did, doc_id, template, base, markdown, seq, ir)
+        return self.resp(result)
+
+    def _commit_draft(self, req, did, doc_id, template, base, markdown, seq, ir) -> DraftResponse:
         folder = self.server.draft_path(did)
-        try:
-            previous = self.server.read_draft(did)
-        except ValueError:
-            previous = None
+        previous = self.domain.verify_draft_owner(did, doc_id)
         if previous and seq <= previous['seq']:
             reply: DraftResponse = {
                 'ok': True,
@@ -584,9 +588,9 @@ class Handler(BaseHTTPRequestHandler):
                 'seq': previous['seq'],
                 'markdown_sha256': digest(previous['markdown'].encode('utf-8')),
             }
-            return self.resp(reply)
+            return reply
         profile = normalize_profile(req.get('render_profile', (previous or {}).get('render_profile')))
-        stamps = self.domain.timestamp_request(req, markdown, previous=previous)
+        stamps = self.domain.timestamp_request(req, markdown, previous=previous, ir=ir)
         folder.mkdir(exist_ok=True)
         write_json(folder / 'state.json', {
             'format': 'html-report-studio-draft-v1',
@@ -602,13 +606,13 @@ class Handler(BaseHTTPRequestHandler):
             'markdown': markdown,
             'updated': datetime.now(timezone.utc).isoformat(),
         })
-        return self.resp({
+        return {
             'ok': True,
             'accepted': True,
             'seq': seq,
             'markdown_sha256': digest(markdown.encode('utf-8')),
             'block_timestamps': stamps,
-        })
+        }
 
     def _save_followups(self, p: Path, doc_id: str, text: str, template: str, theme: str, req: dict) -> list[str]:
         warnings: list[str] = []
@@ -864,25 +868,40 @@ class Handler(BaseHTTPRequestHandler):
         if not isinstance(text, str) or len(text.encode('utf-8')) > 10 * 1024 * 1024:
             raise ValueError('正文必须为不超过 10 MB 的字符串')
         ir = analyze_report_contract(text)
-        invalid = [d for d in ir['diagnostics'] if d['severity'] == 'error']
         doc_id = self._docid(req)
-        p, old, template, theme = self.domain.context(doc_id, self._template(req))
+        did = self.domain.draft_id(req) if req.get('draft_id') else None
+        # Derive timestamps from one snapshot, outside the shared writer lock.
+        # Check both inputs again before copying assets or consuming a picker.
+        with self.server.lock:
+            context = self.domain.context(doc_id, self._template(req))
+            previous = self.domain.verify_draft_owner(did, doc_id) if did else None
+        self.domain.verify_revision(req, context[1])
+        stamps = self.domain.timestamp_request(req, text, previous, ir, source=context[:2])
+        with self.server.lock:
+            current = self.domain.context(doc_id, self._template(req))
+            if current != context:
+                self.domain.verify_revision(req, current[1])
+                raise StudioActionError('文档位置或模板已经变化，请重新载入', status=409)
+            if did and self.domain.verify_draft_owner(did, doc_id) != previous:
+                raise StudioActionError('草稿已更新，请确认最新内容后重新保存', status=409)
+            result = self._commit_save(req, doc_id, text, ir, stamps, current, did)
+        return self.resp(result)
+
+    def _commit_save(self, req, doc_id, text, ir, stamps, context, did) -> SaveResponse:
+        invalid = [d for d in ir['diagnostics'] if d['severity'] == 'error']
+        p, old, template, theme = context
         is_file = doc_id in self.server.markdown_files.mapping
         if invalid and not is_file and not report_workspace_info(p, self.server.workspace):
             raise ValueError('工程文档结构错误：' + invalid[0]['message'])
-        self.domain.verify_revision(req, old)
-        stamps = self.domain.timestamp_request(req, text, ir=ir)
         req['_block_timestamps'] = stamps
         commit_warnings: list[str] = []
         if is_file:
-            if req.get('draft_id'):
-                self.domain.verify_draft_owner(req['draft_id'], doc_id)
             source_path = str(self.server.source_path(doc_id))
             try:
                 raw = self.server.markdown_files.save(doc_id, text, digest(old), warnings=commit_warnings)
             except ValueError as exc:
                 if str(exc).startswith(('STALE_SNAPSHOT', 'WRITE_BUSY')):
-                    return self.fail(str(exc), 409)
+                    raise StudioActionError(str(exc), status=409) from exc
                 raise
             text = raw.decode('utf-8-sig')
             if stamps['source_sha256'] != digest(text.encode('utf-8')):
@@ -901,11 +920,9 @@ class Handler(BaseHTTPRequestHandler):
                 'warnings': commit_warnings + warnings,
                 'block_timestamps': stamps,
             }
-            return self.resp(reply)
+            return reply
         assets: dict[str, bytes] = {}
-        if req.get('draft_id'):
-            did = self.domain.draft_id(req)
-            self.domain.verify_draft_owner(did, doc_id)
+        if did:
             draft_assets = self.server.draft_path(did) / 'assets'
             assets = studio_uploads.asset_preflight(draft_assets, ir['assets'], p, check_image_fn=check_image)
             assets = studio_uploads.retain_draft_assets(draft_assets, p, assets, check_image_fn=check_image)
@@ -929,10 +946,10 @@ class Handler(BaseHTTPRequestHandler):
                     commit_report(p, raw, digest(old), warnings=commit_warnings, timestamp_snapshot=stamps)
                 except ValueError as error:
                     if str(error).startswith(('STALE_SNAPSHOT', 'WRITE_BUSY')):
-                        return self.fail(str(error), 409)
+                        raise StudioActionError(str(error), status=409) from error
                     raise
         warnings = self._save_followups(p, doc_id, text, template, theme, req)
-        return self.resp({
+        return {
             'ok': True,
             'document_id': doc_id,
             'revision': digest(raw),
@@ -941,7 +958,7 @@ class Handler(BaseHTTPRequestHandler):
             'theme': theme,
             'warnings': commit_warnings + warnings,
             'block_timestamps': stamps,
-        })
+        }
 
     # --- GET handlers ---
     def _get_asset(self, rel_name: str):
@@ -1066,7 +1083,10 @@ class Handler(BaseHTTPRequestHandler):
                 ]
                 return self.resp({'ok': True, 'templates': templates})
             if p == '/api/recent':
-                return self.resp({'ok': True, 'documents': self.server.recent()})
+                with self.server.lock:
+                    recovery = [issue for index in (self.server.registry, self.server.markdown_files)
+                                if (issue := index.recovery())]
+                return self.resp({'ok': True, 'documents': self.server.recent(), 'recovery': recovery})
             if p == '/api/drafts':
                 doc_filter = self.query_params().get('document_id', [None])[0]
                 return self.resp({'ok': True, 'drafts': self.server.pending_drafts(doc_filter)})
@@ -1160,6 +1180,8 @@ class Handler(BaseHTTPRequestHandler):
             )
             return True
         routes = {
+            '/api/save': self.save,
+            '/api/draft': self._write_draft,
             '/api/external/open': self.open_external_link,
             '/api/local-link/open': self.open_local_link,
             '/api/readpack/open-zip': lambda r: studio_projects.readpack_open_zip(self, r),
@@ -1190,6 +1212,16 @@ class Handler(BaseHTTPRequestHandler):
         handler(req)
         return True
 
+    def _restore_locations(self, req: dict):
+        if not self._picker_origin_ok():
+            return self.fail('请在当前窗口确认恢复', 403)
+        indexes = {'projects': self.server.registry, 'files': self.server.markdown_files}
+        index = indexes.get(req.get('kind'))
+        if index is None:
+            raise ValueError('位置索引类型无效')
+        index.restore()
+        return self.resp({'ok': True})
+
     def _dispatch_locked_post(self, p: str, req: dict) -> bool:
         if p.startswith('/api/export/modules/'):
             studio_exports.handle_module_exports(
@@ -1197,6 +1229,7 @@ class Handler(BaseHTTPRequestHandler):
             )
             return True
         routes = {
+            '/api/locations/restore': self._restore_locations,
             '/api/text-snippets': self._post_text_snippets,
             '/api/project/migrate': lambda r: studio_projects.project_migrate(self, r),
             '/api/export/store': lambda r: studio_exports.store_html_export(
@@ -1211,8 +1244,6 @@ class Handler(BaseHTTPRequestHandler):
             '/api/render-profile': self.set_render_profile,
             '/api/objects/copy': self.objects_copy,
             '/api/objects/paste': self.objects_paste,
-            '/api/save': self.save,
-            '/api/draft': self._write_draft,
             '/api/draft-discard': self._post_draft_discard,
             '/api/draft-import': self.import_draft,
             '/api/export': lambda r: studio_exports.legacy_export_html(self, r, audit_fn=audit_export),

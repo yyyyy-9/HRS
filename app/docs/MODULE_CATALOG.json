@@ -1,6 +1,6 @@
 {
   "catalog_format": "hrs-module-catalog-v1",
-  "app_baseline": "2.9.0 R2",
+  "app_baseline": "2.11.0 R5",
   "scope": "source tree only; no external report files are opened",
   "caveat": "This is an interface index, not a Python import dependency graph or a DOCX compiler.",
   "items": [
@@ -110,14 +110,15 @@
       "responsibility": "Offline visual/LaTeX draft with paired script navigation and one bounded session history; original range commit remains in app",
       "entrypoints": [
         "open",
-        "load"
+        "load",
+        "mount"
       ],
       "input": "one formula and source snapshot",
       "output": "edited TeX or cancel",
-      "side_effects": "dialog-only until apply",
+      "side_effects": "local draft until apply",
       "word_pipeline_role": "never-source-of-truth",
-      "bytes": 27651,
-      "sha256": "b65565c165aaac063cdd4e560b18551114e01426b6aef142ce262a072bf92d89",
+      "bytes": 29830,
+      "sha256": "1c6efc2d9d087e66b6ba687e32985c8de3a4d90354a43e6c572dace8b6b5aab5",
       "review_flags": []
     },
     {
@@ -158,6 +159,22 @@
       "review_flags": []
     },
     {
+      "id": "navigation_keys",
+      "path": "web/navigation_keys.js",
+      "layer": "presentation",
+      "responsibility": "Keyboard navigation intent shared by editor, synchronized scrolling and standalone reader",
+      "entrypoints": [
+        "navigationIntent"
+      ],
+      "input": "keyboard event and source context",
+      "output": "navigation intent",
+      "side_effects": "read-only",
+      "word_pipeline_role": "display-only",
+      "bytes": 892,
+      "sha256": "426b388086b2fe9e1c9004e6a075445f1c5d04a67c053ce94c5c919653cc40d6",
+      "review_flags": []
+    },
+    {
       "id": "outline_tree",
       "path": "web/outline_tree.js",
       "layer": "source-ui",
@@ -169,8 +186,8 @@
       "output": "navigate or same-level move intent",
       "side_effects": "DOM only",
       "word_pipeline_role": "never-source-of-truth",
-      "bytes": 6937,
-      "sha256": "a0688a649024ad96f36dc4c778db122257ace9344658335bfff6b84dff728cb9",
+      "bytes": 13263,
+      "sha256": "e3b6d4bac917cf6ef23fd2a4ad7f3e50d91734bb105b13bfe342545ba6d07c0a",
       "review_flags": []
     },
     {
@@ -185,8 +202,24 @@
       "output": "navigate to source range",
       "side_effects": "DOM only",
       "word_pipeline_role": "never-source-of-truth",
-      "bytes": 4196,
-      "sha256": "d7727447f68e177ffe0cbc7623707cfbd892462ecedd0e255a184df8e55b4bad",
+      "bytes": 5412,
+      "sha256": "fb8c22b142be00fe568d2e7a2cb1333faef3a376b8ce1f7895c9a4aaa9b3cd32",
+      "review_flags": []
+    },
+    {
+      "id": "reference_preview",
+      "path": "web/reference_preview.js",
+      "layer": "presentation",
+      "responsibility": "Read-only hover and keyboard-focus preview popover for rendered references and footnotes shared by editor preview and standalone HTML reader",
+      "entrypoints": [
+        "attach"
+      ],
+      "input": "rendered article links and targets",
+      "output": "read-only top-layer popover card",
+      "side_effects": "DOM only",
+      "word_pipeline_role": "display-only",
+      "bytes": 8383,
+      "sha256": "ee6430dfa8ddb10de6b416f3dffc2ebce5a8606cc2d676337c80d0c801a67fab",
       "review_flags": []
     },
     {
@@ -201,8 +234,8 @@
       "output": "explicit reload or undoable source edit",
       "side_effects": "DOM and editor commands",
       "word_pipeline_role": "never-source-of-truth",
-      "bytes": 5686,
-      "sha256": "947a2e6b306adac79eb218637a9d6754b88837e94583d1be3f58a4896e9bd97b",
+      "bytes": 6766,
+      "sha256": "d70dd34bbbb2300ea97d8e9a6d0a27941e0f8903097fd61a9522d6234dc47469",
       "review_flags": []
     },
     {
@@ -217,8 +250,8 @@
       "output": "digest or line changes",
       "side_effects": "reads project and backups",
       "word_pipeline_role": "never-source-of-truth",
-      "bytes": 4037,
-      "sha256": "768adb0374a037380b17f046153d88ae4aef3cb205afc0131772dca7d650b77e",
+      "bytes": 7800,
+      "sha256": "63414392002099f2ea57eb5351d29da942866b18b3a6aafd2f534e3a7696c0fc",
       "review_flags": []
     },
     {
@@ -272,8 +305,8 @@
       "output": "registered file identity, canonical newline bytes and guarded native commit",
       "side_effects": "explicit save or project conversion; shared atomic commit",
       "word_pipeline_role": "not-semantic",
-      "bytes": 5002,
-      "sha256": "bdda8799b52fe07e311c74753c63289cc7bca812e9ab488f56f9f7f351a9d347",
+      "bytes": 4429,
+      "sha256": "877142a2f3657e8e90fb614dac3826924531746951c599171de5377eb02e010c",
       "review_flags": []
     },
     {
@@ -393,8 +426,8 @@
       "output": "reconciled preview",
       "side_effects": "DOM only",
       "word_pipeline_role": "display-only",
-      "bytes": 8305,
-      "sha256": "5b38270876f2906b7cc1b89f2da0d4c0b44343a7e4f241194c196863b4d57053",
+      "bytes": 9288,
+      "sha256": "367b4e82710449104977db2d6a11c71f01d100e4769fe4fa4a8f1a1f86e4d718",
       "review_flags": []
     },
     {
@@ -462,8 +495,8 @@
       "output": "local display controls and measured scale stage",
       "side_effects": "local preferences and DOM only; no source transaction",
       "word_pipeline_role": "not-semantic",
-      "bytes": 9441,
-      "sha256": "df21a1473baae1a8c7018422dcffbf490e82597eff93bc63c8c5734f46b01733",
+      "bytes": 9740,
+      "sha256": "2c06ff3e80f60d3125d78abb2ee31ac5fe4f4396454298b0848822b6e2b51951",
       "review_flags": []
     },
     {
@@ -679,8 +712,8 @@
       "output": "existing editor change transaction",
       "side_effects": "explicit clipboard reads/writes and draft import",
       "word_pipeline_role": "never-source-of-truth",
-      "bytes": 5681,
-      "sha256": "f877993db102c3d906873ce9941147074b651993d48c8f0dfe04cbdb44c28222",
+      "bytes": 5722,
+      "sha256": "4bfc9ab51adfdf6160eeb5afa955f5d618e7510a874fa410f938597002f0f561",
       "review_flags": []
     },
     {
@@ -820,8 +853,8 @@
       "output": "hrs-output-preflight-v1 receipt with fix hints",
       "side_effects": "read-only",
       "word_pipeline_role": "entry-check",
-      "bytes": 26676,
-      "sha256": "6008471566fbd377619c1e0bbd41e873786b1c4d04af141cdf44fcfea5a826e7",
+      "bytes": 26756,
+      "sha256": "5a5b976790b370cd43ed9616e6cc2f68cff1d168a05aa0e5f2c718447da7457e",
       "review_flags": []
     },
     {
@@ -846,8 +879,8 @@
       "output": "JSON receipts, validated assets/ snippets or hrs_bridge subprocess result",
       "side_effects": "writes only explicit new project, project assets or skill export directory; never mutates report.md",
       "word_pipeline_role": "delegates",
-      "bytes": 31099,
-      "sha256": "c1d7c717163b4e42cdd1e87408bfe23c94c1ca91aa2d564e033a668fe5371163",
+      "bytes": 31231,
+      "sha256": "af397f015488f984d678ac53a41825eab392b507d4f613670c60b904814d5751",
       "review_flags": []
     },
     {
@@ -905,8 +938,8 @@
       "output": "profile, options and shared output diagnostics",
       "side_effects": "read-only",
       "word_pipeline_role": "primary",
-      "bytes": 3743,
-      "sha256": "e1a3517b5d736c3c108a9c42d9a2449a8c22e82eabc25bf17e637e9588170ba3",
+      "bytes": 5531,
+      "sha256": "a743963128cd2d098f6bddbdc1c28d18f47f87f21121a52105ec705d2e302a2b",
       "review_flags": []
     },
     {
@@ -980,8 +1013,8 @@
       "output": "hrs-agent-read-v1 stdout JSON",
       "side_effects": "read-only; no project writes or HTTP RPC",
       "word_pipeline_role": "primary",
-      "bytes": 9360,
-      "sha256": "dd50fecb7e74b8e499bc0c311e3cab7a65f9d9d91a423e0b602861cfedb83d05",
+      "bytes": 9453,
+      "sha256": "4be7f63a901433015d790d048d118b7cfb4651777808c5108459b346ff594e9f",
       "review_flags": []
     },
     {
@@ -1026,8 +1059,8 @@
       "output": "shared screen, print and help CSS component rules",
       "side_effects": "CSS only",
       "word_pipeline_role": "not-semantic",
-      "bytes": 18325,
-      "sha256": "a2c32d7bbffb75fbcc854913d8db85985d69ae6a52d43373cc0ea2cc4c402a5c",
+      "bytes": 20642,
+      "sha256": "3b72e428a4b6c1de753c0235595bcbcb66c76aeb5aa7d9e7642cc70d30546e1e",
       "review_flags": []
     },
     {
@@ -1059,8 +1092,8 @@
       "output": "JSON IR, errors, dependencies",
       "side_effects": "read-only",
       "word_pipeline_role": "primary",
-      "bytes": 47520,
-      "sha256": "ff936a939e268e1477cc1c0adb30eca1982ed35317feb518a0aacfc1a782df55",
+      "bytes": 48529,
+      "sha256": "d6a2dd6bbe2ba59ad534c0bfa289131235be2cdf82e407e8ea7c7596ec8f6fbc",
       "review_flags": []
     },
     {
@@ -1079,8 +1112,8 @@
       "output": "validated normalized object dict or ContractError",
       "side_effects": "read-only",
       "word_pipeline_role": "primary",
-      "bytes": 15933,
-      "sha256": "c6fc17f2bb4ed5fa5f44f1d464f2b87f9fbd448126606c95726df343a8a4c8a2",
+      "bytes": 16479,
+      "sha256": "f040ad04e83cdad79137a7700e49b8c243691df779eeccc11555270cd48d3cff",
       "review_flags": []
     },
     {
@@ -1116,8 +1149,8 @@
       "output": "filtered unacknowledged Word notice list",
       "side_effects": "read-only",
       "word_pipeline_role": "delegates",
-      "bytes": 4223,
-      "sha256": "0c3777404a1f26955b88aff4a482958e2152c620a210d154b90911ad8f2693fb",
+      "bytes": 4332,
+      "sha256": "70b32fa087d248c1449eae56d8dd0ddcf7a257710d950e3650149ed10edfce0d",
       "review_flags": []
     },
     {
@@ -1157,8 +1190,8 @@
       "output": "validated project contexts, metadata, housekeeping results or typed StudioActionError",
       "side_effects": "reads/writes workspace projects and drafts; no HTTP dependency",
       "word_pipeline_role": "indirect",
-      "bytes": 13193,
-      "sha256": "e0358236722fabd1b984ea697c2026329fb7c5ac164f9f281fb3b69a23857618",
+      "bytes": 13186,
+      "sha256": "b258cb1b4cd83984dee7cc110774245ec4e4a19e6d40a5d8adeb7995d8030405",
       "review_flags": []
     },
     {
@@ -1241,8 +1274,8 @@
       "output": "project location / registry",
       "side_effects": "writes only on explicit operation",
       "word_pipeline_role": "indirect",
-      "bytes": 9681,
-      "sha256": "10b5643c32bd1df5f1558e076e0420db2c9eb9e9a9281a29215823c79b19c58a",
+      "bytes": 12147,
+      "sha256": "2b0936e05696a63a3d4042efba8e13f6956994281727203a4c3dbde8bd1042e0",
       "review_flags": []
     },
     {
@@ -1274,8 +1307,8 @@
       "output": "JSON API / binary resources",
       "side_effects": "reads/writes projects and drafts",
       "word_pipeline_role": "do-not-import",
-      "bytes": 59093,
-      "sha256": "5de0f89c2a26f2ef856f3d8ba673108700ae39faa311b5a31bd1f33159243cc9",
+      "bytes": 61812,
+      "sha256": "a6d6bfee4413b8574da7c0abc47caa8f50d4a6ad3084661c2c661ba58ff57352",
       "review_flags": []
     },
     {
@@ -1362,8 +1395,8 @@
       "output": "explicit native import requests",
       "side_effects": "no parser or model client",
       "word_pipeline_role": "never-source-of-truth",
-      "bytes": 7001,
-      "sha256": "77caebbcbb4a6c615be005579d7cd2ed64376b45a25f9d3dcc27a9151edfbb05",
+      "bytes": 7431,
+      "sha256": "096411e2f3e23de6610ebbc98da42244b3ad7328c36c9d67f47977b658b336fe",
       "review_flags": []
     },
     {
@@ -1557,8 +1590,8 @@
       "output": "visual preview and UI events",
       "side_effects": "modifies editor state via explicit action",
       "word_pipeline_role": "never-source-of-truth",
-      "bytes": 73409,
-      "sha256": "b6b9c23604aed0b6a07d47831370526706c1106e62b51c2d676f82e76e2b9f07",
+      "bytes": 72980,
+      "sha256": "b6f9392bb37208a3f48a38404909e3e2effcb87e5e714b6d4e661b46245f3f9c",
       "review_flags": []
     },
     {
@@ -1577,8 +1610,8 @@
       "output": "modal promises, toast alerts and undo/redo dispatches",
       "side_effects": "temporary DOM and in-memory window history",
       "word_pipeline_role": "never-source-of-truth",
-      "bytes": 14452,
-      "sha256": "5e69d9f959b75ce2b69b6a39ac86551687a8fa978e7d69eba3223319cd9a1a6f",
+      "bytes": 16322,
+      "sha256": "1676eb5511043e6585807b49a9a91c36ac39e629067b10cfa263e4c4f932e741",
       "review_flags": []
     },
     {
@@ -1596,8 +1629,8 @@
       "output": "MathJax SVG nodes and formula edit transactions",
       "side_effects": "bounded in-memory SVG cache and DOM updates",
       "word_pipeline_role": "display-only",
-      "bytes": 9069,
-      "sha256": "ab42c487b7acb6401160e8f052891ca370a9ee77893ddae348c21bd2b396e82c",
+      "bytes": 10004,
+      "sha256": "f71f2f26c9797c603d0633c684d52516818baf30742232c4419e84e090ac2f99",
       "review_flags": []
     },
     {
@@ -1617,8 +1650,8 @@
       "output": "interactive table card DOM, TSV clipboard text or converted source",
       "side_effects": "DOM and explicit source range replacement",
       "word_pipeline_role": "never-source-of-truth",
-      "bytes": 16764,
-      "sha256": "0dabce2681b29eedf2fc4f0b6ad2dfccba859881fcb69d9fbd13ae34d2878783",
+      "bytes": 17170,
+      "sha256": "ef48ae1969e8c1471f5b203d8472cc2d6db5c60d6e2b6ad578a1a991f1a97cf2",
       "review_flags": []
     },
     {
@@ -1637,15 +1670,47 @@
       "output": "figure DOM, uploaded draft asset or updated Markdown fence",
       "side_effects": "explicit upload POST and editor transaction",
       "word_pipeline_role": "never-source-of-truth",
-      "bytes": 34816,
-      "sha256": "91ce16c9e62646af4aa2e9ec3708c69164605598ab2199d6e93ab94ec3609968",
+      "bytes": 35347,
+      "sha256": "0fdba08a76bf6b77a2308aaa6f4d42edb3459385d25da4a08c004abd8fffa8fb",
+      "review_flags": []
+    },
+    {
+      "id": "preview_flow",
+      "path": "web/preview_flow.js",
+      "layer": "browser-ui",
+      "responsibility": "split preview selection, paragraph boundaries and list keyboard navigation",
+      "entrypoints": [
+        "create"
+      ],
+      "input": "validated editable text frame",
+      "output": "source range and focus target",
+      "side_effects": "shared source transaction",
+      "word_pipeline_role": "never-source-of-truth",
+      "bytes": 12807,
+      "sha256": "ddf5adb44ceef69f4f1619b8b3d88eb2d3f42a77e1c0044c4b847f97b8387f66",
+      "review_flags": []
+    },
+    {
+      "id": "preview_objects",
+      "path": "web/preview_objects.js",
+      "layer": "browser-ui",
+      "responsibility": "one inline draft for a cell, caption, formula, reference, image or code block",
+      "entrypoints": [
+        "create"
+      ],
+      "input": "mounted object and source snapshot",
+      "output": "validated edit or cancel",
+      "side_effects": "shared source transaction",
+      "word_pipeline_role": "never-source-of-truth",
+      "bytes": 18535,
+      "sha256": "a4735781370f06049d757aae483e25160c1a7b11ce7cc9ab96ab276c561896ca",
       "review_flags": []
     },
     {
       "id": "preview_editor",
       "path": "web/preview_editor.js",
       "layer": "browser-ui",
-      "responsibility": "inline contentEditable prose/heading/list editor, inline caption editor, preview Markdown copy and preview click/lightbox bindings",
+      "responsibility": "inline contentEditable prose/heading/list editor, object dispatch, preview Markdown copy and preview click/lightbox bindings",
       "entrypoints": [
         "create"
       ],
@@ -1653,8 +1718,8 @@
       "output": "synchronized editor selection or single-block Markdown update",
       "side_effects": "DOM and explicit source edit",
       "word_pipeline_role": "never-source-of-truth",
-      "bytes": 28583,
-      "sha256": "57e031b3d984836f0a988f62b1b198575e05b82e931308a3f98b7beb1beeb238",
+      "bytes": 36547,
+      "sha256": "f52a70add55b12b72bd6c743ba827e0067f386c717510102fdb1dfe155ec0cbe",
       "review_flags": []
     },
     {
@@ -1673,8 +1738,8 @@
       "output": "synchronized scroll position and navigation highlights",
       "side_effects": "DOM scroll and temporary highlight state",
       "word_pipeline_role": "never-source-of-truth",
-      "bytes": 11600,
-      "sha256": "21b44744aaafeecfea2bfe1159756b3a39de20682b58cc29d4ce0341f9e5e028",
+      "bytes": 11908,
+      "sha256": "eb526ab7495cbf31fc83f42ffb9bcbb8e9c5963a4d9438744489d6ae32dd39e2",
       "review_flags": []
     },
     {
@@ -1690,8 +1755,8 @@
       "output": "interactive problem list and quick-fix source transactions",
       "side_effects": "DOM and explicit quick-fix/ack requests",
       "word_pipeline_role": "never-source-of-truth",
-      "bytes": 13275,
-      "sha256": "66fed5ff4bdd9f4645b0e6aeddf2070fc1a774638e747320003d515e753ed7ba",
+      "bytes": 18487,
+      "sha256": "6e61ec0b95e241dbf728bce2c685fbda781a2f8cdbeda6e9fd91c5f34cafcce1",
       "review_flags": []
     },
     {
@@ -1709,8 +1774,8 @@
       "output": "audited standalone HTML/PDF output request",
       "side_effects": "temporary DOM clone and explicit export POST",
       "word_pipeline_role": "never-source-of-truth",
-      "bytes": 38284,
-      "sha256": "8bdfcff2b977c518d60202ec649dee0a3ec718a96ec15ea2cfa9b67dadf1a027",
+      "bytes": 39913,
+      "sha256": "1b015994c1c70d6cb1f452a86ecd7ae696e924f21803887b913f94a5679b92da",
       "review_flags": []
     },
     {
@@ -1725,8 +1790,8 @@
       "output": "synchronized editor session, saved revision or switched workspace",
       "side_effects": "explicit local API calls and UI leases",
       "word_pipeline_role": "never-source-of-truth",
-      "bytes": 41098,
-      "sha256": "1d0cc97d3e79b8db5c0107bab60a71cafb66a866d89c86d81f08d6a5442c6b2a",
+      "bytes": 44708,
+      "sha256": "ab187d68548cfca247d54a9ec35fdcd32dd0dc160151c860d5f1387733d6c9b9",
       "review_flags": []
     },
     {
@@ -1743,8 +1808,8 @@
       "output": "numbered preview DOM and single-transaction source edits",
       "side_effects": "DOM and explicit source transactions",
       "word_pipeline_role": "never-source-of-truth",
-      "bytes": 27437,
-      "sha256": "8923892c9a035620c44019f7d2fb224d14a0dfbf0f0236c71573c6aa10dc7205",
+      "bytes": 28836,
+      "sha256": "83301c59e5ccdafbf42f98c60dfde03772bd90bd8f0f6dd7cf8307efce693c6b",
       "review_flags": []
     },
     {
@@ -1763,8 +1828,8 @@
       "output": "source ranges, raw objects and the configured original Marked lexer",
       "side_effects": "read-only",
       "word_pipeline_role": "reference",
-      "bytes": 10097,
-      "sha256": "6d9993b78e6637c356b73cda3e9773a5b8d4897834ce8be5e50996b7b6a1b42c",
+      "bytes": 10079,
+      "sha256": "c52bf3afe70c95972c88f608d5029db2800107f0ff6b132ff26e722ff76426c6",
       "review_flags": []
     },
     {
@@ -1779,8 +1844,8 @@
       "output": "transient matches and one explicit source transaction",
       "side_effects": "replacement delegates to editor history; no disk writes",
       "word_pipeline_role": "display-only",
-      "bytes": 11176,
-      "sha256": "370cea4c2288f8f6f46b9f25c82d28deb12d2809d8ba02f828d586536788a84e",
+      "bytes": 12310,
+      "sha256": "5e53bfb4c1fb52335dab1095b2bb81b8e7527126e1cb979424439325c7e3c033",
       "review_flags": []
     },
     {
@@ -1793,8 +1858,8 @@
       "output": "search presentation only",
       "side_effects": "CSS only",
       "word_pipeline_role": "not-semantic",
-      "bytes": 2048,
-      "sha256": "bc17a3cfb2146a030848501e822cbe59c90fb07007d82ded9741f80c26911e11",
+      "bytes": 2175,
+      "sha256": "f2872e87997cb1339e03b9d28ed732edb11cb8ed36b87c4974e51bb86622f313",
       "review_flags": []
     },
     {
@@ -1963,8 +2028,8 @@
       "output": "user decision (boolean)",
       "side_effects": "temporary DOM only",
       "word_pipeline_role": "never-source-of-truth",
-      "bytes": 3217,
-      "sha256": "a966ac804f905c15b26be3a2203d88e25eb15bf9add968ba3e411a3918f3547e",
+      "bytes": 3131,
+      "sha256": "8760d14774f78de925fb438a32953ef3deaab0c1d55ad79c77767b188d92f1e8",
       "review_flags": []
     },
     {
@@ -1974,6 +2039,7 @@
       "responsibility": "parses/serializes image group Markdown fences and attributes",
       "entrypoints": [
         "parseGroup",
+        "patchGroup",
         "groupSnippet",
         "validateGroup"
       ],
@@ -1981,8 +2047,8 @@
       "output": "group model / Markdown snippet",
       "side_effects": "read-only helpers",
       "word_pipeline_role": "secondary",
-      "bytes": 7808,
-      "sha256": "04024562d01b7043290e9f4cec2fd7c94eced4afb6642f88f6ba498054018d14",
+      "bytes": 9829,
+      "sha256": "7d2647a8c7708dcf985e9ae6ce82c40a7ac3db923d710d10d18fe792f0f79810",
       "review_flags": []
     },
     {
@@ -1998,8 +2064,8 @@
       "output": "Markdown source / Marked extension",
       "side_effects": "global Marked extension",
       "word_pipeline_role": "needs-word-mapping",
-      "bytes": 2440,
-      "sha256": "8c32209681c2581c41115a7d73b6319a71a4aa607a317d1e984205e2be4301d4",
+      "bytes": 2423,
+      "sha256": "cf241c7257a1f98bbebc0e0c67d9180530ea41ca0d316ac908dbc079d1916a27",
       "review_flags": []
     },
     {
@@ -2120,8 +2186,8 @@
       "output": "v2 HTML embedded archive",
       "side_effects": "constructs export only",
       "word_pipeline_role": "reference",
-      "bytes": 11825,
-      "sha256": "e70e056d59ea2273dcfcae10c7049c189ed7ad9fcb0bdd22d1eb4051dcfb4571",
+      "bytes": 13017,
+      "sha256": "4782b35671259ed06c62130b0e062ea535534691bf58ddbeea825407d42a24c5",
       "review_flags": []
     },
     {
@@ -2146,6 +2212,7 @@
       "layer": "object-contract",
       "responsibility": "single browser-side validation and derived-numbering semantics for editor/source/reader",
       "entrypoints": [
+        "displayWidth",
         "tableValidate",
         "figureValidate",
         "validObject",
@@ -2159,8 +2226,8 @@
       "output": "semantic object counts, numbers, lookup and dependency text",
       "side_effects": "read-only",
       "word_pipeline_role": "primary",
-      "bytes": 15696,
-      "sha256": "4a16babc3496a54cdb98c14a685b2f18be33f31896f4bacf6fe99461989b6ed1",
+      "bytes": 15957,
+      "sha256": "381f409464b2131c779be15687e22422a0af7fc547797febabc43e6d4d33c30b",
       "review_flags": []
     },
     {
@@ -2177,8 +2244,8 @@
       "output": "offline reader navigation and copy/fold",
       "side_effects": "DOM-only",
       "word_pipeline_role": "exclude",
-      "bytes": 40523,
-      "sha256": "8c3c09d061941b50327ab04edd3ac76cfc34c861ceb3d9193f8abf8d5e81768b",
+      "bytes": 53957,
+      "sha256": "81c4101f9463a7b9cea8c6bef6edb0c20f710565143f0f8157d22b708889ae78",
       "review_flags": []
     },
     {
@@ -2191,8 +2258,8 @@
       "output": "standalone browser reader JS",
       "side_effects": "writes bundled app reader only with --write",
       "word_pipeline_role": "exclude",
-      "bytes": 1108,
-      "sha256": "eadead2bcf5148504f7ba36327cf8dedfa191ce16158ce912075bde8de9dea46",
+      "bytes": 1138,
+      "sha256": "72379173a6c9a789aedff0d5ed48202e3aff75efabf5d3c21a1c653b5ee0fb28",
       "review_flags": []
     },
     {
@@ -2210,8 +2277,8 @@
       "output": "navigation, copy and zoom controls",
       "side_effects": "DOM only: never mutates source JSON or Markdown",
       "word_pipeline_role": "exclude",
-      "bytes": 64532,
-      "sha256": "6fec7835c814eac44a1f4f651f24db29f3f65c013eec5324e2a5a3179edcc393",
+      "bytes": 87504,
+      "sha256": "bb545b1aec80420a732980b78233f89452edeb5b3cdab08219d842525cbb5591",
       "review_flags": []
     },
     {
@@ -2224,8 +2291,8 @@
       "output": "responsive and print styles",
       "side_effects": "CSS only",
       "word_pipeline_role": "not-semantic",
-      "bytes": 11015,
-      "sha256": "b6ace7e622dae4c72f8c4c6fae947f5230ee8cbeb2f778e0b70b909615b5909c",
+      "bytes": 15591,
+      "sha256": "d2dd923086f01e2b3d3f78a7e28e5814a49467a346462c7c94b595a3ebb21673",
       "review_flags": []
     },
     {
@@ -2255,8 +2322,8 @@
       "output": "CSS layout",
       "side_effects": "CSS only",
       "word_pipeline_role": "not-semantic",
-      "bytes": 12336,
-      "sha256": "e3fab1a39963d760bef83f873642630f980f54f4f630d61fd44ba8d8d065b65d",
+      "bytes": 12758,
+      "sha256": "46170dea4b61094764ef4deb663d70f4e251206837df6abd1ca7af393c29153c",
       "review_flags": []
     },
     {
@@ -2269,8 +2336,8 @@
       "output": "CSS layout",
       "side_effects": "CSS only",
       "word_pipeline_role": "not-semantic",
-      "bytes": 70529,
-      "sha256": "97001f7bf05de73c78881e6601c455a927fe1c2eed1631965d31c594735d6b4a",
+      "bytes": 76454,
+      "sha256": "1db579b5439205b4975f493337c61961ecc060f8c3f73e896622fedee165682a",
       "review_flags": []
     },
     {

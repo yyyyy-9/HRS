@@ -18,32 +18,36 @@ let sequence=0;
 function confirmDialog(message,{title='请确认',okText='确定',cancelText='取消',danger=false}={}){
  return new Promise(resolve=>{
   const previous=document.activeElement,id='confirm-'+(++sequence);
-  const layer=document.createElement('div');layer.className='confirm-layer';
-  const scrim=document.createElement('div');scrim.className='modal-scrim';
-  const box=document.createElement('section');box.className='confirm-window'+(danger?' danger':'');
-  box.setAttribute('role','alertdialog');box.setAttribute('aria-modal','true');
-  box.setAttribute('aria-labelledby',id+'-title');box.setAttribute('aria-describedby',id+'-text');
+  const dialog=document.createElement('dialog');
+  dialog.className='confirm-layer confirm-window'+(danger?' danger':'');
+  dialog.setAttribute('role','alertdialog');
+  dialog.setAttribute('aria-labelledby',id+'-title');
+  dialog.setAttribute('aria-describedby',id+'-text');
   const heading=document.createElement('h2');heading.id=id+'-title';heading.textContent=title;
   const text=document.createElement('p');text.id=id+'-text';text.className='confirm-text';text.textContent=String(message);
   const foot=document.createElement('div');foot.className='confirm-foot';
   const cancel=document.createElement('button');cancel.type='button';cancel.className='btn btn-quiet';cancel.textContent=cancelText;
   const ok=document.createElement('button');ok.type='button';ok.className='btn '+(danger?'btn-danger':'btn-primary');ok.textContent=okText;
-  foot.append(cancel,ok);box.append(heading,text,foot);layer.append(scrim,box);document.body.append(layer);
+  foot.append(cancel,ok);dialog.append(heading,text,foot);document.body.append(dialog);
+  let settled=false;
   const finish=value=>{
-   layer.remove();
-   if(previous&&previous.isConnected&&typeof previous.focus==='function')previous.focus();
+   if(settled)return;settled=true;
+   if(dialog.open)dialog.close();
+   dialog.remove();
+   if(previous&&previous.isConnected&&typeof previous.focus==='function')previous.focus({preventScroll:true});
    resolve(value);
   };
-  ok.onclick=()=>finish(true);cancel.onclick=()=>finish(false);
-  layer.addEventListener('keydown',event=>{
-   // Keep Escape/Tab from reaching an editor modal underneath.
-   if(event.key==='Escape'){event.preventDefault();event.stopPropagation();finish(false);return;}
-   if(event.key==='Tab'){event.stopPropagation();trapFocus(box,event);}
+  ok.onclick=()=>finish(true);
+  cancel.onclick=()=>finish(false);
+  dialog.addEventListener('cancel',event=>{event.preventDefault();finish(false);});
+  dialog.addEventListener('keydown',event=>{
+   if(event.key==='Escape'){event.preventDefault();event.stopPropagation();finish(false);}
   });
+  dialog.showModal();
   (danger?cancel:ok).focus();
  });
 }
-const isOpen=()=>!!document.querySelector('.confirm-layer');
+const isOpen=()=>!!document.querySelector('dialog.confirm-layer[open]');
 const api={confirm:confirmDialog,trapFocus,focusables,isOpen};
 root.ReportDialogs=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;

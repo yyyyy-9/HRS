@@ -136,7 +136,7 @@ function create(ctx){
     if(!caption){caption=document.createElement(kind==='table'?'caption':'figcaption');caption.className=kind==='table'?'report-table-caption':'report-figure-caption';caption.dataset.captionText='';if(kind==='table')node.querySelector('table')?.prepend(caption);else node.insertBefore(caption,node.querySelector('.chart-note'));}
     const text=caption.dataset.captionText||'',content=document.createElement('span');content.className='hrs-caption-content';
     captionInline(content,text,'caption-'+(id||node.closest('.doc-block')?.dataset.mapIndex||'object'));caption.replaceChildren(content);
-    root.ReportObjectCatalog.captionDisplay(caption,showObjects?entry.label+(text?'  ':''):'');
+    root.ReportObjectCatalog.captionDisplay(caption,showObjects?entry.label:null);
    }else if(kind==='equation'){
     node.querySelectorAll('.equation-number').forEach(n=>n.remove());
     const numberNode=document.createElement('span'),text=document.createElement('span');numberNode.className='equation-number';numberNode.hidden=!showEquations;
@@ -196,12 +196,28 @@ function create(ctx){
   ctx.replaceSourceRange(a,b,text,'insert',selection??undefined);
   editor.focus({preventScroll:true});editor.scrollTop=scrollTop;editor.scrollLeft=scrollLeft;scroller.scrollTop=previewScroll;
   if(window.scrollY!==oldWindowY||window.scrollX!==oldWindowX)window.scrollTo(oldWindowX,oldWindowY);
+  return true;
  }
 
- function insertStyledList(style){
-  if(sourceEditRequested())return;
-  if(state.saving)return ctx.toast('正式保存中，请稍后插入列表');
-  insertAtSelection(root.ReportListStyles.listSnippet(style,editor.value.slice(editor.selectionStart,editor.selectionEnd)));
+ // Capture once, before a dialog or native file picker can take focus.
+ function blockTarget(range=null){
+  const {session,md,documentId:docId,draftId}=state;
+  const current=()=>session===state.session&&md===state.md&&md===editor.value&&
+   docId===state.documentId&&draftId===state.draftId;
+  return {md,docId,draftId,current,blank:range?.blank,
+   start:range?.start??editor.selectionStart,end:range?.end??editor.selectionEnd};
+ }
+ function insertBlock(body,target,selectText=''){
+  if(!target.current()||state.view==='reading'){
+   ctx.toast('文稿已变化，请重新定位后插入');return false;
+  }
+  const newline=target.blank?.newline??(target.md.includes('\r\n')?'\r\n':'\n');
+  const {prefix,suffix}=target.blank||{prefix:newline,suffix:newline};
+  const text=prefix+body.replace(/\r?\n/g,newline)+suffix;
+  const offset=selectText?text.indexOf(selectText):-1;
+  if(offset<0)return insertAtSelection(text,target);
+  const anchor=target.start+offset;
+  return insertAtSelection(text,target,{anchor,head:anchor+selectText.length});
  }
 
  function insertInlineMath(){
@@ -248,39 +264,61 @@ function create(ctx){
   ctx.applySourceChanges([{from:position,insert:reference},{from:source.length,insert:definition}],{anchor:position+reference.length},'insert-footnote');editor.focus();
  }
 
- async function insertTextSnippet(){
-  if(sourceEditRequested()||state.saving)return;ctx.commitFocusedVisual();
-  const snapshot=state.md,session=state.session,selection={start:editor.selectionStart,end:editor.selectionEnd},sections=root.ReportSections.index(snapshot,ctx.currentSourceMap());
+ async function insertTextSnippet(target){
+  const snapshot=target.md,sections=root.ReportSections.index(snapshot,ctx.currentSourceMap());
   await root.ReportSnippets.open({modal:ctx.modal,sections,request:data=>api('/api/text-snippets','POST',data,{'X-Report-Studio-Clipboard':'user-action'}),insert:async result=>{
-   const same=()=>{if(state.md!==snapshot||state.session!==session)throw Error('文稿已变化，请重新插入片段');};same();
+   const same=()=>{if(!target.current()||state.saving||state.view==='reading')throw Error('文稿已变化，请重新插入片段');};same();
    const marker='HRS_CURSOR_'+freshID(),now=new Date(),date=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
    const text=root.ReportSnippets.expand(result.text,result.values,date,marker);await ctx.finishDraftWrites();same();
    const reply=await api('/api/objects/paste','POST',{document_id:state.documentId,draft_id:state.draftId,target_markdown:snapshot,bundle:{format:'hrs-object-clipboard-v1',markdown:text,assets:{},operation:'copy'}},{'X-Report-Studio-Clipboard':'user-action'});same();
-   const edit=result.section?root.ReportSections.edit(snapshot,result.section,reply.markdown,'append'):{...selection,replacement:reply.markdown};
+   const {start,end,blank}=target;
+   const edit=result.section?root.ReportSections.edit(snapshot,result.section,reply.markdown,'append'):
+    {start,end,replacement:(blank?.prefix||'')+reply.markdown+(blank?.suffix||'')};
    const newline=snapshot.includes('\r\n')?'\r\n':'\n';edit.replacement=edit.replacement.replace(/\r\n?|\n/g,newline);
    const cursor=edit.replacement.indexOf(marker);edit.replacement=edit.replacement.split(marker).join('');
    ctx.replaceSourceRange(edit.start,edit.end,edit.replacement,'snippet',{anchor:edit.start+(cursor<0?edit.replacement.length:cursor)});editor.focus();await ctx.render();
   }});
  }
 
+ // Capture the same insertion target for immediate commands and dialogs.
+ // Only a snippet can also be inserted inline or appended to a named section.
+ const positionedCommands=new Map([
+  ['snippet',insertTextSnippet],['paste-graphic',ctx.pasteGraphic],
+  ['table',ctx.insertTableDialog],['figure',ctx.insertFigureDialog],['image',ctx.pickImage],['image-group',ctx.insertGroup],
+  ['code',target=>insertBlock('```python\nprint("hello")\n```',target)],
+  ['math',target=>{
+   const tex='\\eta=\\frac{\\Delta L}{L_0}',id='eq-'+freshID().slice(0,12);
+   if(insertBlock(root.ReportEquations.snippet(tex,id),target,tex))ctx.toast('已插入块公式；编号由文档的「公式编号」设置控制');
+  }]
+ ]);
+ for(const [index,label] of Array.from('一二三四五六').entries()){
+  const level=index+1;
+  positionedCommands.set('h'+level,target=>insertBlock('#'.repeat(level)+' '+label+'级标题',target));
+ }
+ for(const style of root.ReportListStyles.STYLES){
+  positionedCommands.set(style==='bullet'?'list':'list-'+style,target=>{
+   const selected=target.md.slice(target.start,target.end);
+   return insertBlock(root.ReportListStyles.listSnippet(style,selected),target);
+  });
+ }
  function insertCommand(type){
   if(sourceEditRequested())return;
+  const insert=positionedCommands.get(type);
   const selection=window.getSelection(),previewIntent=selection?.anchorNode&&preview.contains(selection.anchorNode);
-  if(ctx.syncPreviewSelection())ctx.commitFocusedVisual();
-  else if(previewIntent)return ctx.toast('请在同一正文段落或列表项内选择文字；复杂布局可在 Markdown 中定位后插入');
-  const sel=editor.value.slice(editor.selectionStart,editor.selectionEnd);
-  const snippets={h1:'\n# 一级标题\n',h2:'\n## 二级标题\n',h3:'\n### 三级标题\n',h4:'\n#### 四级标题\n',h5:'\n##### 五级标题\n',h6:'\n###### 六级标题\n',bold:sel?'**'+sel+'**':'**加粗文字**',italic:sel?'*'+sel+'*':'*斜体文字*',list:'\n- 第一项\n- 第二项\n',code:'\n```python\nprint("hello")\n```\n'};
-  if(type==='math'){
-   const id='eq-'+freshID().slice(0,12),tex='\\eta=\\frac{\\Delta L}{L_0}',start=editor.selectionStart,raw='\n'+root.ReportEquations.snippet(tex,id)+'\n',at=start+raw.indexOf(tex);
-   insertAtSelection(raw,null,{anchor:at,head:at+tex.length});ctx.toast('已插入块公式；编号由文档的「公式编号」设置控制');return;
+  const mode=type==='snippet'?'snippet':insert?'block':'inline';
+  const range=ctx.syncPreviewSelection(mode);
+  if(range){if(!ctx.commitFocusedVisual())return;}
+  else if(previewIntent||state.visualFocused)return ctx.toast('请在同一正文段落或列表项内选择文字；复杂布局可在 Markdown 中定位后插入');
+  if(insert){
+   if(state.saving)return ctx.toast('正式保存过程中，请稍后插入');
+   Promise.resolve(insert(blockTarget(range))).catch(error=>ctx.toast(error.message));
+   return;
   }
+  const sel=editor.value.slice(editor.selectionStart,editor.selectionEnd);
+  const snippets={bold:sel?'**'+sel+'**':'**加粗文字**',italic:sel?'*'+sel+'*':'*斜体文字*'};
   if(type==='inline-math'){insertInlineMath();return;}
   if(type==='highlight'){insertHighlight();return;}
   if(type==='footnote'){$('ref-picker').open=false;insertFootnote().catch(e=>ctx.toast(e.message));return;}
-  if(type==='table'){ctx.insertTableDialog();return;}
-  if(type==='figure'){ctx.insertFigureDialog();return;}
-  if(type==='image'){$('file-image').click();return;}
-  if(type==='image-group'){ctx.insertGroup().catch(error=>ctx.toast(error.message));return;}
   if(type==='section-ref'){insertSectionReference().catch(error=>ctx.toast(error.message));return;}
   if(type==='object-ref'){insertObjectReference().catch(error=>ctx.toast(error.message));return;}
   if(snippets[type])insertAtSelection(snippets[type]);
@@ -325,8 +363,8 @@ function create(ctx){
 
  return {
   insertSectionReference,insertObjectReference,numberObjects,
-  sourceEditRequested,insertAtSelection,insertStyledList,insertInlineMath,insertHighlight,
-  insertFootnote,insertTextSnippet,insertCommand,editSourceObject,editBlockSource,editReference
+  sourceEditRequested,insertAtSelection,blockTarget,insertBlock,insertInlineMath,insertHighlight,
+  insertFootnote,insertCommand,editSourceObject,editBlockSource,editReference
  };
 }
 

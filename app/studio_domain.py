@@ -105,13 +105,14 @@ class StudioWorkspaceDomain:
                 },
             )
 
-    def verify_draft_owner(self, draft_id: str, doc_id: str) -> None:
+    def verify_draft_owner(self, draft_id: str, doc_id: str) -> dict[str, Any] | None:
         try:
             old = self.server.read_draft(draft_id)
         except ValueError:
             return
         if old['document_id'] != doc_id:
             raise ValueError('草稿与来源文档不匹配')
+        return old
 
     def clear_draft(self, draft_id: str) -> None:
         folder = self.server.draft_path(draft_id)
@@ -124,20 +125,20 @@ class StudioWorkspaceDomain:
         text: str,
         previous: dict[str, Any] | None = None,
         ir: dict[str, Any] | None = None,
+        *,
+        source: tuple[Path | None, bytes] | None = None,
     ) -> dict[str, Any]:
         """One source-bound metadata path for drafts, saves, and archive restore."""
         restored = block_times.validate(req.get('block_timestamps'))
         if restored and restored['source_sha256'] == digest(text.encode('utf-8')):
             return block_times.reconcile(text, restored, observed=False, ir=ir)
-        doc_id = self.doc_id(req)
-        folder, raw, _, _ = self.context(doc_id, self.template(req))
-        if previous is None and req.get('draft_id'):
-            try:
-                previous = self.server.read_draft(self.draft_id(req))
-            except ValueError:
-                pass
-            if previous and previous.get('document_id') != doc_id:
-                raise ValueError('时间信息草稿来源不匹配')
+        if source is None:
+            doc_id = self.doc_id(req)
+            folder, raw, _, _ = self.context(doc_id, self.template(req))
+            if previous is None and req.get('draft_id'):
+                previous = self.verify_draft_owner(self.draft_id(req), doc_id)
+        else:
+            folder, raw = source
         old = previous['markdown'] if previous else raw.decode('utf-8-sig')
         baseline = previous.get('block_timestamps') if previous else None
         baseline = baseline or block_times.load(folder, old, fresh=folder is None)

@@ -35,7 +35,7 @@ python -X utf8 -B tools/run_checks.py --groups search --browser "C:/Program File
 
 浏览器依赖：python -m pip install -r requirements-dev.txt
 浏览器允许访问本机127.0.0.1；不会自动下载浏览器。临时工程原生Word集成不并入默认full/contracts/browsers，必须显式选择report_word，避免源码包未带原生组件时假失败。RESULTS会列出未选择的显式集成，full_regression_complete只描述默认自动集。真实Word浏览器场景还需匹配的Word
-组件、模板及可选Pandoc；源码测试设置 HRS_WORD_SUPPORT / HRS_WORD_PYTHON 或 HRS_WORD_BUNDLE，HRS_WORD_TEST_ENV=1；CP313组件必须用Python3.13子进程。
+组件、模板及可选Pandoc；源码测试设置 HRS_WORD_SUPPORT / HRS_WORD_PYTHON 或 HRS_WORD_BUNDLE，HRS_WORD_TEST_ENV 指向含 pandoc/pandoc.exe 的配套环境目录；CP313组件必须用Python3.13子进程。
 普通便携版不需要测试开发依赖，源码包也不包含Full的run.cmd或离线环境。
 
 桌面共享核心契约使用--groups desktop；实际桌面发行和运行环境验收由本地维护树单独提供。

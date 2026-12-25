@@ -1,8 +1,7 @@
 /* Source ranges only. Folding never rewrites the Markdown or object JSON. */
 (function(root){
 'use strict';
-// GFM tables are foldable source ranges, not extra fenced objects. A fold
-// never changes report.md or participates in formal table numbering.
+// A pipe table can declare an ID in its caption without a fenced JSON object.
 const catalog=root.ReportObjectCatalog||(typeof module!=='undefined'&&module.exports?require('./object_catalog.js'):null);
 const paths=root.ReportAssetPaths||(typeof module!=='undefined'&&module.exports?require('./asset_paths.js'):null);
 function pipeTableAt(lines,index){return root.ReportPipeTables?.at(lines,index)||null;}
@@ -49,7 +48,7 @@ function scan(markdown,tokens=null){
   if(pipe){
    const last=lines[pipe.last],first=lines[i],to=last.from+last.text.length;
    blocks.push({from:first.from,to,bodyFrom:first.from,bodyTo:to,
-    body:markdown.slice(first.from,to),language:'gfm-pipe',object:null,
+    body:markdown.slice(first.from,to),language:'gfm-pipe',object:null,objectId:pipe.caption?.id||null,
     line:i+1,lines:pipe.last-i+1,automatic:false,
     summary:'Markdown 表格 · '+pipe.rows+' 行 × '+pipe.columns+' 列'+
       (pipe.caption?' · '+pipe.caption.caption:'')});
@@ -86,7 +85,7 @@ function scan(markdown,tokens=null){
    const {language,object}=block;
    const kind=language==='report-table'||language==='gfm-pipe'?'table':
     language==='report-figure'||language==='report-image-group'||language==='mermaid'?'figure':null;
-   return {kind,id:object?.id||null,
+   return {kind,id:object?.id||block.objectId||null,
     sourceKind:language==='gfm-pipe'?'gfm-pipe':language==='report-table'?'enhanced':null,
     numbered:true,
     valid:['gfm-pipe','mermaid'].includes(language)?true:!!(kind&&object&&catalog.validObject(language,object))};
