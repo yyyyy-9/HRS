@@ -97,7 +97,7 @@ Python 和浏览器各有适应运行环境的解析实现，以现行规范及�
 | `reference_context.py` | 屏蔽代码、URL、数学等非引用上下文 | 原文 → 等长扫描上下文 |
 | `web/source_blocks.js`、`web/source_map.js` | 专用块/GFM 扫描、UTF-16 定位、快照范围检查 | Markdown 与 Marked token → 源范围 |
 | `web/object_catalog.js` | 浏览器对象合法性、编号和 DOM 对象索引 | 结构对象/渲染节点 → 统一对象目录 |
-| `agent_readonly.py` | 本地 A0 八种只读查询（含 `sections` 章节路径与节内对象投影） | 指定文稿 → stdout JSON，不写工程 |
+| `agent_readonly.py` | 本地 A0 九种只读查询（含 `sections` 章节索引与 `get-section` 单节原文投影，与写入计划共用 `section_operations.py` 的路径、标题 ID 和快照序号定位） | 指定文稿 → stdout JSON，不写工程 |
 | `block_cli.py`、`project_commit.py` | 快照约束的单处/多处批次 plan/apply，以及编辑器共用的锁、备份、原子提交 | plan只写新候选；显式apply才更新report.md，资源不隐式混写 |
 | `fast_preflight.py` | 纯 Python 源码与附件快检（`hrs check --fast`）与 `fix_hint` 提示 | 工程或 Markdown → `hrs-output-preflight-v1` |
 | `agent_project.py`、`hrs_mcp.py` | 新工程初始化、受控附件入库、对象模板、随包 `hrs-report` 技能导出、Word 桥接 CLI 与零依赖 STDIO MCP 服务 | CLI 参数或 JSON-RPC 2.0 STDIO → 结构化回执，`hrs_plan` 与 `hrs_apply` 严格分离 |

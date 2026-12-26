@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Word 数据交接 · HTML Report Studio</title><meta name="hrs-markdown-sha256" content="603cd5b59c1f6db37cd9af0cb54e0758a9567fdc706fbbfa43c24bd5a38ea6b3"><style>/* 主题：原版蓝（blue）——只覆盖颜色 token，由 theme.css 派生 */
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Word 数据交接 · HTML Report Studio</title><meta name="hrs-markdown-sha256" content="77d7ad1258ea90df8e4e0174de785b13f320d08ae87294233c05052d9336d738"><style>/* 主题：原版蓝（blue）——只覆盖颜色 token，由 theme.css 派生 */
 /* HRS 单一颜色定义 v1（试行）
  * 所有组件只引用 var(--hrs-*)，不再写死色值。
  * 主题切换 = 覆盖本文件的变量。 */
@@ -723,7 +723,7 @@ li.hrs-task-item>p:first-child>input[type="checkbox"]:first-child{margin-left:-1
 .figure-media-stage.hrs-media-sized{display:block}
 .figure-media-stage.hrs-media-sized>img{width:100%;height:auto;object-fit:contain}
 .image-group-grid.hrs-media-sized{margin-inline:auto}
-</style></head><body class="theme-engineering"><div class="docs-shell"><nav class="docs-nav"><div class="docs-brand">R. HTML Report Studio</div><div class="docs-desc">离线文档 · v2.11.0<br>不需要联网，也不会读取你的报告</div><div class="docs-actions"><a href="USER_GUIDE.html">使用手册</a><a href="CHANGELOG_READABLE.html">更新记录</a><a href="MODULE_OVERVIEW.html">模块说明</a></div><a class="level2" href="#section-2">输出模式与模板角色</a>
+</style></head><body class="theme-engineering"><div class="docs-shell"><nav class="docs-nav"><div class="docs-brand">R. HTML Report Studio</div><div class="docs-desc">离线文档 · v2.12.0<br>不需要联网，也不会读取你的报告</div><div class="docs-actions"><a href="USER_GUIDE.html">使用手册</a><a href="CHANGELOG_READABLE.html">更新记录</a><a href="MODULE_OVERVIEW.html">模块说明</a></div><a class="level2" href="#section-2">输出模式与模板角色</a>
 <a class="level2" href="#section-3">编辑入口与源稿提交</a>
 <a class="level2" href="#section-4">笔记降级边界</a>
 <a class="level2" href="#section-5">项目分工与内容来源</a>
@@ -763,7 +763,7 @@ li.hrs-task-item>p:first-child>input[type="checkbox"]:first-child{margin-left:-1
 <pre><code class="language-powershell">python block_cli.py plan D:\Reports\demo --section &quot;实验报告&quot; --section &quot;结果&quot; --operation append --expect-sha256 &lt;源SHA-256&gt; --text-file D:\Reports\results.md --output D:\Reports\section-plan.json
 python block_cli.py apply D:\Reports\section-plan.json --expect-plan-sha256 &lt;plan返回的SHA-256&gt;
 </code></pre>
-<p><code>--section</code> 可重复形成精确标题路径；唯一短标题也可。操作可用 append、prepend 或 replace-body。章节正文包含其下级标题，replace-body 保留当前标题；已有 ID、数字与技术内容由提供的 Markdown 决定，不自动猜改。Agent 可在已授权任务内完成读取、生成候选、检查差异及显式提交，不要求人逐段确认。</p>
+<p><code>get-section</code> 与章节操作 append、prepend、replace-body 共用定位规则。<code>--section</code> 可重复形成精确标题路径。也可用唯一的标题 <code>--id</code> 或 <code>--section-index</code>（从零开始，读取时须带 <code>--expect-sha256</code> 对应的文本快照，计划始终要求源文件摘要）。章节正文包含其下级标题，replace-body 保留当前标题；已有 ID、数字与技术内容由提供的 Markdown 决定，不自动猜改。Agent 可在已授权任务内完成读取、生成候选、检查差异及显式提交，不要求人逐段确认。</p>
 <p>保存调用须区分提交与附带事项：<code>/api/save</code>成功回执的revision对应已保存正文，可选warnings描述显示设置或旧草稿清理未完成。下一次修改使用返回的revision，不因警告拿旧摘要重试。CLI plan与HTML输出只创建新路径；失败后清理本次产物，无法清理时非零退出并返回<code>OUTPUT_INCOMPLETE</code>及<code>incomplete_outputs</code>路径。HTML恢复已交付新工程后的临时清理警告仍以ok=true返回。apply的源、候选、资源及审查摘要保护不变，旧快照不会被当作可重复提交。</p>
 <h2 id="section-6">当前可调用的读取入口</h2>
 <p>在解压包的 <code>app/</code> 目录运行，示例路径替换成真实完整工程：</p>
@@ -772,11 +772,11 @@ python report_contract.py ir D:\Reports\demo\report.md --output D:\Reports\demo\
 python agent_readonly.py objects D:\Reports\demo\report.md
 python tools/audit_modules.py --check
 </code></pre>
-<p>前两条校验引用附件；IR 输出是派生文件，不覆盖原 Markdown。A0 的八种读取为 <code>summary/objects/get/references/diagnostics/outline/get-block/sections</code>，输出 <code>hrs-agent-read-v1</code> JSON，不写工程、不执行文稿代码。匿名块读取必须携带同一快照的摘要，重复 ID 拒绝歧义，精确条件见<a href="../source_format_v1.md">源规范第6节</a>。</p>
+<p>前两条校验引用附件；IR 输出是派生文件，不覆盖原 Markdown。A0 的九种读取为 <code>summary/objects/get/references/diagnostics/outline/get-block/sections/get-section</code>，输出 <code>hrs-agent-read-v1</code> JSON，不写工程、不执行文稿代码。<code>get-section</code> 按章节选择器只读返回单节正文与节内对象，匿名块读取必须携带同一快照的摘要，重复 ID 拒绝歧义，精确条件见<a href="../source_format_v1.md">源规范第6节</a>。</p>
 <p>随包 <code>IR_EXAMPLE_SOURCE.md</code> / <code>IR_EXAMPLE.json</code> 是结构示例，未附四个示意附件。可直接运行的结构读取命令见同一规范第6节；不能把示例的结构读取成功当成完整附件验证成功。<code>sourceContractValid</code> 只是结构入场条件，不证明资源齐全、领域参数正确或下游编译成功。</p>
 <p>输出中的output_blockers是“哪些诊断代码在工程输出中会阻断”的策略集合，并不表示当前存在这些错误；当前是否通过应读取valid/safeToCompile、preflight范围与diagnostics。</p>
 <h2 id="section-7">Agent 调用和提交边界</h2>
-<p>A0八种查询保持只读；<code>block_cli plan</code>支持<code>--text-file</code>/<code>--stdin</code>单目标编辑及<code>--ops-file</code>/<code>--ops-stdin</code>同快照多块不重叠批次计划，生成绑定当前源/范围/资源的候选并附带<code>fix_hint</code>修复提示，显式<code>apply</code>必须携带已审查计划摘要并在锁内重新定位验证。旧快照、篡改计划、附件变化或文件占用明确失败，调用方不得通过整链重试覆盖原稿。<code>hrs init</code>、<code>hrs asset</code>、<code>hrs schema</code>、<code>hrs skill</code>、<code>hrs word</code>与标准库STDIO服务端<code>hrs mcp</code>复用同一底层实现，保持<code>plan</code>与<code>apply</code>分离且不引入内置模型客户端。HTML CLI export/recover只使用私有快照和新输出；?programmatic=1提供ready/open/exportHTML，拒绝并发open，不是源写入RPC。</p>
+<p>A0九种查询保持只读；<code>block_cli plan</code>支持<code>--text-file</code>/<code>--stdin</code>单目标编辑（含<code>table-patch</code>）及<code>--ops-file</code>/<code>--ops-stdin</code>同快照多块不重叠批次计划，生成绑定当前源/范围/资源的候选并附带<code>fix_hint</code>修复提示，显式<code>apply</code>必须携带已审查计划摘要并在锁内重新定位验证。旧快照、篡改计划、附件变化或文件占用明确失败，调用方不得通过整链重试覆盖原稿。<code>hrs init</code>、<code>hrs asset</code>、<code>hrs schema</code>、<code>hrs skill</code>、<code>hrs word</code>与纯Python标准库STDIO服务端<code>hrs mcp</code>（Windows便携包根目录通过<code>hrs.cmd</code>直接调用）复用同一底层实现，保持<code>plan</code>与<code>apply</code>分离且不引入内置模型客户端；HTML/PDF/Word导出继续由用户界面或显式CLI执行，不纳入MCP。HTML CLI export/recover只使用私有快照和新输出；?programmatic=1提供ready/open/exportHTML，拒绝并发open，不是源写入RPC。</p>
 <p>模型只读必要摘要和局部歧义，源文字/文件名/样本内指令均作为数据。Word结构/编号迁移判断继续绑定来源和候选，不能读取测试truth。成熟流程由原程序连续执行到交付/status；确定性转换API调用与AI开发、判断、验收分开，无法取得的精确计量记null/UNAVAILABLE。实际命令参数以各入口--help为准，机器集合与错误保护由test_interfaces_contract验证，测试选择见源码README_TESTS。</p>
 <h2 id="section-8">安全 HTML 与 Word 的边界</h2>
 <p>HRS 可以显示受限 HTML，原标签保存在 Markdown 源块中。HTML 图片的依赖进入现有 assets 审计，HTML 表格用于展示。独立桥接将成对的行内 <code>sub</code>、<code>sup</code>、<code>u</code>、<code>b</code>/<code>strong</code>、<code>i</code>/<code>em</code>、<code>s</code>/<code>strike</code>/<code>del</code> 映射为 Word 文字格式，将 <code>br</code> 映射为换行。<code>kbd</code> 保留文字，<code>mark</code>/<code>span</code> 沿现有去装饰规则，行内注释保留在来源映射中。代码内容保持字面。未知或未配对的行内标签及复杂块级 HTML 按原文写入 Word。HRS 单份 HTML CLI 由 html_cli.py 提供，桥接复用该入口。</p>

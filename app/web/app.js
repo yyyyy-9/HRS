@@ -536,9 +536,9 @@ async function buildDocumentView(source,{focus=null,isCurrent=()=>true,reuse=new
  return {article:stagedResult,map:nextMapResult,model:modelResult,headings:headingsResult,pipe:pipeResult,profile:profileResult,math:notesMath,references,errors};
 }
 
-function updateOutline(model,profile){
+function updateOutline(model,profile,syncActive=true){
  lastTOC=profile.headings.map(({index,number})=>{const {token,start,end}=model.map.blocks[index];return {level:token.depth,text:(number?number+' ':'')+ReportNotebook.title(token),start,end,id:'docblock-'+index};});
- buildTOC(lastTOC);
+ buildTOC(lastTOC,syncActive);
  objectNav?.update(model,currentTopic(model));
 }
 async function render(){
@@ -561,16 +561,18 @@ async function render(){
  const view=await buildDocumentView(sourceSnapshot,{focus:topic?.key,isCurrent,reuse,reuseMath:context===renderContext});
  if(!view||!isCurrent())return;
  const anchor=previewNav.previewViewportAnchor(),staged=view.article;
- const reused=ReportPreviewCommit.commit(preview,staged,{resources:context===renderContext});renderContext=context;preview._sourceObjectCatalog=staged._sourceObjectCatalog;
+ const reused=ReportPreviewCommit.commit(preview,staged,{resources:context===renderContext,references:view.references});renderContext=context;preview._sourceObjectCatalog=staged._sourceObjectCatalog;
  preview.dataset.hrsRenderProfile=staged.dataset.hrsRenderProfile;preview.dataset.hrsShowObjectNumbers=staged.dataset.hrsShowObjectNumbers;preview.dataset.hrsShowEquationNumbers=staged.dataset.hrsShowEquationNumbers;
  positionMap=view.map;pipeTableIndex=view.pipe;referenceRecords=view.references;mathRecords=view.math;state.renderErrors=view.errors;
- renderedKey=key;updateOutline(view.model,view.profile);syncTopics(view.model);updateStats();previewEditor.prepareVisualBlocks();syncTimestamps();previewNav.refreshViewControls();previewNav.restorePreviewViewport(anchor);
- outlineView?.syncActive?.();
- previewNav.showHistoryPreview();previewNav.followPreviewEdit();previewImages?.committed();
+ renderedKey=key;updateOutline(view.model,view.profile,false);syncTopics(view.model);updateStats();previewEditor.prepareVisualBlocks();syncTimestamps();
  $('bottom-right').title=view.profile.diagnostics.map(d=>d.message).join('；');
  $('bottom-right').textContent=state.renderErrors.length?'⚠ '+state.renderErrors.length+' 处需要处理':view.profile.diagnostics.length?'⚠ '+view.profile.diagnostics.length+' 项工程输出提醒（文档检查可查看）':'离线渲染 · '+view.profile.headings.length+' 个标题 · '+view.math.size+' 处公式';
  $('preview-hint').textContent=state.view==='reading'?(topic?'只读 · 当前专题：'+topic.title:'只读阅读；图表可查看，引用可跳转'):topic?'当前专题：'+topic.title:'单击定位源码；双击正文或对象编辑';
- $('follow-scroll').closest('label').hidden=state.view!=='split';documentSearch?.refresh();
+ $('follow-scroll').closest('label').hidden=state.view!=='split';
+ previewNav.refreshViewControls();previewNav.restorePreviewViewport(anchor);
+ outlineView?.syncActive?.();
+ previewNav.showHistoryPreview();previewNav.followPreviewEdit();previewImages?.committed();
+ documentSearch?.refresh();
  preview._hrsRenderStats={...reused,milliseconds:performance.now()-began};
 }
 async function locateOutlineHeading(heading,source){
@@ -588,10 +590,10 @@ async function locateOutlineHeading(heading,source){
  outlineView?.selectClicked?.(target.start);
  return previewNav.locateRange(target,{origin:'toc'});
 }
-function buildTOC(headings){
+function buildTOC(headings,syncActive=true){
  const toc=$('toc');
  if(!outlineView)outlineView=ReportOutline.attach(toc,{locate:locateOutlineHeading,move:moveOutlineSection,editable:()=>state.view!=='reading',onError:error=>toast(error.message),preview,scroller:preview.closest('.page-scroll'),sourceEditor:editor,getView:()=>state.view,followEnabled:()=>$('follow-scroll').checked});
- outlineView.render(headings,{source:state.md,sections:ReportSections.index(state.md,currentSourceMap()),documentKey:String(state.session)});
+ outlineView.render(headings,{source:state.md,sections:ReportSections.index(state.md,currentSourceMap()),documentKey:String(state.session),syncActive});
  if(!headings.length)toc.textContent='尚无 Markdown 标题';
 }
 async function moveOutlineSection(intent){

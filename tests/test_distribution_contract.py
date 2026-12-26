@@ -57,6 +57,11 @@ class InstalledCommands(unittest.TestCase):
                     self.assertEqual(cli.main(['info']), 0)
                 result = json.loads(output.getvalue())
                 self.assertEqual(result['data_dir'], str(data.resolve()))
+                # HRS-CHANNEL-PARITY-01: inspection must not start services, probes or create state.
+                self.assertFalse(result['service']['running'])
+                self.assertTrue(result['python_executable'])
+                self.assertIn('browser', result)
+                self.assertIn('component_found', result['word'])
                 self.assertEqual(result['license'], 'GPL-3.0-or-later')
                 self.assertEqual(result['author'], 'yyyyy-9')
                 self.assertEqual(result['bind'], '127.0.0.1')
@@ -64,6 +69,20 @@ class InstalledCommands(unittest.TestCase):
                     self.assertEqual(cli.main(['license']), 0)
                 self.assertIn('GNU GENERAL PUBLIC LICENSE', output.getvalue())
                 self.assertFalse(data.exists())
+
+    def test_service_identity_requires_same_instance_release_and_manifest(self):
+        """HRS-CHANNEL-PARITY-01: reject both stale revisions and repacked builds."""
+        import sys
+        with patch.object(sys, 'path', [str(cli.APP), *sys.path]):
+            import portable_host as host
+        health = dict(portable_instance='a', version=host.VERSION, package_revision=host.PACKAGE_REVISION,
+                      release=host.RELEASE, app_manifest_sha256=host.APP_MANIFEST_SHA256, ok=True)
+        state = dict(instance='a', pid=1)
+        for delta, expected in [({}, True), ({'package_revision':'R999'}, False),
+                                ({'app_manifest_sha256':'0'*64}, False),
+                                ({'portable_instance':'b'}, None), ({'ok':False}, None)]:
+            with patch.object(host, 'read_health', return_value={**health, **delta}):
+                self.assertIs(host.service_identity(state, 'http://127.0.0.1:1')['matches'], expected)
 
     def test_resource_tree_cannot_be_used_for_state(self):
         with contextlib.redirect_stderr(io.StringIO()):

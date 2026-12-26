@@ -8,7 +8,7 @@ HRS 是本地运行的 Markdown 文档工作台，面向自由笔记和工程报
 
 ## 下载与启动
 
-Windows 用户从 [Releases](https://github.com/yyyyy-9/HRS/releases) 下载浏览器便携包，完整解压后双击`启动编辑器.vbs`。自带Python和基础Word组件，使用本机浏览器。当前发行提供浏览器形式，桌面宿主源码也包含在仓库中。
+Windows 用户从 [Releases](https://github.com/yyyyy-9/HRS/releases) 下载浏览器便携包，完整解压后双击`启动编辑器.vbs`。自带Python和基础Word组件，使用本机浏览器；根目录另附 `hrs.cmd` 供脚本与 AI/MCP 直接调用。当前发行提供浏览器形式，桌面宿主源码也包含在仓库中。
 
 在 Python 3.12 或以上的环境中，可用 pip 从 PyPI 安装。
 

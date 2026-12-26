@@ -18,6 +18,7 @@ import subprocess
 import sys
 import threading
 import time
+from http.client import HTTPException
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlencode, urlsplit
 from urllib.request import Request, urlopen
@@ -25,11 +26,14 @@ import uuid
 import webbrowser
 
 # The embedded Python _pth includes ../app; normal CPython also resolves this.
-from studio import Handler, StudioServer, pick_browser
+from studio import Handler, StudioServer
+from host_services import pick_browser
+from release_info import runtime_identity
 from file_io import atomic_write, digest
 from portable_sessions import WindowSessions
 from portable_transport import accept_key, read_control, write_control
 
+VERSION, PACKAGE_REVISION, RELEASE, APP_MANIFEST_SHA256 = runtime_identity()
 STATE_NAME = '.portable-instance.json'
 LOCK_NAME = '.portable-instance.lock'
 
@@ -75,11 +79,43 @@ def query_instance(state: dict, timeout: float = 0.5) -> str | None:
             if res.status != 200:
                 return None
             obj = json.loads(res.read(2048))
-            if obj.get('ok') and not obj.get('closing') and obj.get('instance') == state.get('instance'):
+            if isinstance(obj, dict) and obj.get('ok') and not obj.get('closing') and obj.get('instance') == state.get('instance'):
                 return f"http://127.0.0.1:{state['port']}"
-    except (HTTPError, URLError, OSError, ValueError, TypeError):
+    except (HTTPException, OSError, ValueError, TypeError):
         pass
     return None
+
+
+def read_health(url: str) -> dict:
+    """The running process captured its manifest at startup, even after a pip upgrade."""
+    try:
+        with urlopen(url + '/api/health', timeout=1) as response:
+            health = json.loads(response.read(8192))
+            return health if isinstance(health, dict) else {}
+    except (HTTPException, OSError, ValueError):
+        return {}
+
+
+def service_identity(state: dict, url: str) -> dict:
+    health = read_health(url)
+    if (not health.get('ok') or health.get('portable_instance') != state['instance']
+            or not isinstance(health.get('release'), str) or not health.get('app_manifest_sha256')):
+        return {'release': None, 'app_manifest_sha256': None, 'matches': None}
+    manifest = health.get('app_manifest_sha256')
+    release = health.get('release')
+    matches = (health.get('version') == VERSION and health.get('package_revision') == PACKAGE_REVISION
+               and release == RELEASE and APP_MANIFEST_SHA256 is not None and manifest == APP_MANIFEST_SHA256)
+    return {'release': release, 'app_manifest_sha256': manifest, 'matches': matches}
+
+
+def service_status(root: Path) -> dict:
+    """Inspect without creating a data directory or returning launch credentials."""
+    state = read_state(root / 'data')
+    url = query_instance(state) if state else None
+    info = {'running': bool(url), 'url': url, 'pid': state.get('pid') if url else None}
+    if url:
+        info.update(service_identity(state, url))
+    return info
 
 
 class InstanceLock:
@@ -360,32 +396,49 @@ def open_browser(url: str, root: Path) -> None:
         notify('HTML Report Studio', f'请在浏览器中打开：\n{url}', warning=True)
 
 
-def start(root: Path, *, no_browser: bool = False, keep_alive: bool = False) -> int:
+def reuse_service(root: Path, no_browser: bool, reuse_running: bool) -> int:
+    """Use the same lock and ticket protocol, but never silently switch builds."""
+    for _ in range(32):
+        state = read_state(root / 'data')
+        url = query_instance(state) if state else None
+        if not url:
+            time.sleep(0.15)
+            continue
+        identity = service_identity(state, url)
+        if identity['matches'] is None:
+            notify('HTML Report Studio', '无法核对正在运行的编辑器身份，请稍后重试或指定独立数据目录。', warning=True)
+            return 2
+        if not identity['matches'] and not reuse_running:
+            message = (f"当前命令为 {RELEASE}，此数据目录已有 {identity['release'] or '未知版本'} 运行，版本或应用清单不一致。\n"
+                       "原窗口与草稿已保留。请保存后退出旧版，或使用 hrs start --data-dir 指定其他目录。\n"
+                       "如需继续使用已有服务，请回到原窗口或运行 hrs start --reuse-running。")
+            if sys.stderr is not None:
+                print(message, file=sys.stderr)
+            else:
+                notify('HTML Report Studio', message, warning=True)
+            return 2
+        if not no_browser:
+            request = Request(url + '/api/portable/launch', method='POST',
+                              headers={'Content-Type': 'application/json'},
+                              data=json.dumps({'token': state['token']}).encode())
+            try:
+                with urlopen(request, timeout=4) as res:
+                    ticket = json.loads(res.read(4096))['launch']
+                open_browser(url + '?' + urlencode({'portable_launch': ticket}), root)
+            except (HTTPException, OSError, ValueError, KeyError, TypeError):
+                time.sleep(0.15)
+                continue
+        return 0
+    notify('HTML Report Studio', '软件正在启动，或已有进程占用。请稍后重试，必要时查看 data\\logs。', warning=True)
+    return 2
+
+
+def start(root: Path, *, no_browser: bool = False, keep_alive: bool = False, reuse_running: bool = False) -> int:
     data = ensure_data(root)
     lock = InstanceLock(data / LOCK_NAME)
     if not lock.acquire():
-        # Another launch may still be starting; briefly wait for its state file.
-        for _ in range(32):
-            state = read_state(data)
-            url = query_instance(state) if state else None
-            if url:
-                if not no_browser:
-                    request = Request(url + '/api/portable/launch', method='POST',
-                                      headers={'Content-Type': 'application/json'},
-                                      data=json.dumps({'token': state['token']}).encode())
-                    try:
-                        with urlopen(request, timeout=4) as res:
-                            ticket = json.loads(res.read(4096))['launch']
-                        open_browser(url + '?' + urlencode({'portable_launch': ticket}), root)
-                    except (URLError, OSError, ValueError, KeyError):
-                        time.sleep(0.15)
-                        continue
-                lock.close()
-                return 0
-            time.sleep(0.15)
-        notify('HTML Report Studio', '软件正在启动，或已有进程占用。请稍后重试，必要时查看 data\\logs。', warning=True)
         lock.close()
-        return 2
+        return reuse_service(root, no_browser, reuse_running)
 
     original_out, original_err = sys.stdout, sys.stderr
     log = None
@@ -502,16 +555,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--no-browser', action='store_true')
     parser.add_argument('--keep-alive', action='store_true', help='调试用：不随最后编辑窗口退出，需手动停止')
     parser.add_argument('--quiet', action='store_true')
+    parser.add_argument('--reuse-running', action='store_true', help='Explicitly use an existing editor of a different build')
     args = parser.parse_args(argv)
     root = args.root.expanduser().resolve()
     if args.action == 'start':
-        return start(root, no_browser=args.no_browser, keep_alive=args.keep_alive)
+        return start(root, no_browser=args.no_browser, keep_alive=args.keep_alive, reuse_running=args.reuse_running)
     if args.action == 'stop':
         return stop(root, quiet=args.quiet)
-    state = read_state(root / 'data')
-    url = query_instance(state) if state else None
-    print(json.dumps({'running': bool(url), 'url': url, 'pid': state.get('pid') if url else None}))
-    return 0 if url else 1
+    status = service_status(root)
+    print(json.dumps(status))
+    return 0 if status['running'] else 1
 
 
 if __name__ == '__main__':

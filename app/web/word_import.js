@@ -20,7 +20,7 @@ function serialize(items){
 async function configure({api,modal,context}){
  const post=(action)=>api('/api/word/'+action,'POST',context,headers);
  let options=await post('options'),picking=false,status,buttons=[];
- const sync=()=>{status.textContent=(options.available?'Word 组件已就绪。':'请选择当前匹配的 Word 组件。')+(options.formula_available?' 原生公式转换已就绪。':' 配置 Pandoc 后可将原生公式转为可编辑公式。');};
+ const sync=()=>{status.textContent=(options.available?'Word 组件已就绪。':options.setup_hint)+(options.formula_available?' 原生公式转换已就绪。':' 配置 Pandoc 后可将原生公式转为可编辑公式。');};
  return betaModal(modal,{title:'导入 Word',kicker:'导入 · 新建 HRS 工程',note:'读取 .docx 的内容和可识别结构，原文件不变。',okText:'选择 Word 并读取…',
   body:outer=>{
    outer.append(element('p','将正文、列表、可识别标题、表格、图片、脚注及受支持公式导入可编辑工程。局部不支持项会保留位置、提示待确认，源 Word 随工程保存。','modal-help'));
@@ -37,7 +37,7 @@ async function configure({api,modal,context}){
     };
    }
    outer.append(row);status=element('p',null,'word-export-status');status.id='word-import-runtime-state';status.setAttribute('role','status');outer.append(status);sync();
-  },onOk:()=>{if(picking)return false;if(!options.available){status.textContent='请先选择匹配的 Word 基础组件，或使用完整便携版。';return false;}return true;}});
+  },onOk:()=>{if(picking)return false;if(!options.available){status.textContent=options.setup_hint;return false;}return true;}});
 }
 async function read({api,progress,cancelButton,onToken}){
  const post=(action,data={})=>api('/api/import/word/'+action,'POST',data,headers);

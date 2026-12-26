@@ -23,8 +23,14 @@ class HelpNavigation(unittest.TestCase):
                 assert page.locator('.docs-paper table').count() >= 1
                 headings = page.locator('.docs-paper h2,.docs-paper h3').all_inner_texts()
                 assert not any(re.search(r'HF8\s+PF\d', text) for text in headings), headings
-                first_section = page.locator('.docs-nav a[href^="#"]').first
-                assert '五分钟' in first_section.inner_text()
+                nav_links = page.locator('.docs-nav a.level2[href^="#"]')
+                first_section = nav_links.nth(0)
+                second_section = nav_links.nth(1)
+                assert '下载' in first_section.inner_text() and '安装' in first_section.inner_text()
+                assert '五分钟' in second_section.inner_text()
+                assert 'https://github.com/yyyyy-9/HRS' in html
+                assert 'https://github.com/yyyyy-9/HRS/releases' in html
+                assert 'https://pypi.org/project/hrstudio/' in html
                 first_section.click()
                 assert '#section-' in page.url
                 images = page.locator('.docs-paper img')

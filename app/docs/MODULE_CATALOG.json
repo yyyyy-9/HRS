@@ -1,6 +1,6 @@
 {
   "catalog_format": "hrs-module-catalog-v1",
-  "app_baseline": "2.11.0 R5",
+  "app_baseline": "2.12.0 R3",
   "scope": "source tree only; no external report files are opened",
   "caveat": "This is an interface index, not a Python import dependency graph or a DOCX compiler.",
   "items": [
@@ -135,8 +135,8 @@
       "output": "UTF-16 scoped candidate range",
       "side_effects": "read-only",
       "word_pipeline_role": "primary",
-      "bytes": 2258,
-      "sha256": "248d9a06dee59a3a23111d570e5f063afb6c786944f369750e9c85af4199ba35",
+      "bytes": 4374,
+      "sha256": "b6b56e7ec8b804b2f6569361981e3d041211c4f45dbd2cb161d92488c9bee4fe",
       "review_flags": []
     },
     {
@@ -186,8 +186,8 @@
       "output": "navigate or same-level move intent",
       "side_effects": "DOM only",
       "word_pipeline_role": "never-source-of-truth",
-      "bytes": 13263,
-      "sha256": "e3b6d4bac917cf6ef23fd2a4ad7f3e50d91734bb105b13bfe342545ba6d07c0a",
+      "bytes": 13336,
+      "sha256": "b816b0654489f85408266245e60ad9404e88df9203a2a7887e1ab6e89fdd0bac",
       "review_flags": []
     },
     {
@@ -426,8 +426,8 @@
       "output": "reconciled preview",
       "side_effects": "DOM only",
       "word_pipeline_role": "display-only",
-      "bytes": 9288,
-      "sha256": "367b4e82710449104977db2d6a11c71f01d100e4769fe4fa4a8f1a1f86e4d718",
+      "bytes": 11046,
+      "sha256": "a7cc569893d176ceae80b97802b421236cf1a60bf2b0940d176ae4e69a19051b",
       "review_flags": []
     },
     {
@@ -563,8 +563,8 @@
       "output": "local host lifecycle or read-only identity/license",
       "side_effects": "start/stop only after explicit action",
       "word_pipeline_role": "not-semantic",
-      "bytes": 5787,
-      "sha256": "7276bbbac34ee0238d8aee1636c0dead270eebde2c709f0da2c3cf3a68d9ce47",
+      "bytes": 7191,
+      "sha256": "6da11919083379ea085b978e3098cd9c6740370aae4b9f59bf44ba01905307cb",
       "review_flags": []
     },
     {
@@ -639,8 +639,8 @@
       "output": "derived display identity and package stem",
       "side_effects": "read-only",
       "word_pipeline_role": "not-semantic",
-      "bytes": 897,
-      "sha256": "68d4aedfeebcfcfadf1a22ca157266907c8128158af02b6a064f413f7839b101",
+      "bytes": 1308,
+      "sha256": "529889219b7c7f1f9494b139ff2dd168504445ae2327ba58c95ce059fb2ff651",
       "review_flags": []
     },
     {
@@ -820,8 +820,8 @@
       "output": "candidate, diff or explicit commit receipt",
       "side_effects": "plan new files; apply original with shared backup/atomic save",
       "word_pipeline_role": "primary",
-      "bytes": 18535,
-      "sha256": "4c4ee6ae087c969f6e3bcf3c605237515e8649a38adef5058d00a027e856656e",
+      "bytes": 19443,
+      "sha256": "46ad26d437936294e518e20caba11c6cfc925650c14481a7694c7c2479750419",
       "review_flags": []
     },
     {
@@ -879,8 +879,8 @@
       "output": "JSON receipts, validated assets/ snippets or hrs_bridge subprocess result",
       "side_effects": "writes only explicit new project, project assets or skill export directory; never mutates report.md",
       "word_pipeline_role": "delegates",
-      "bytes": 31231,
-      "sha256": "af397f015488f984d678ac53a41825eab392b507d4f613670c60b904814d5751",
+      "bytes": 31199,
+      "sha256": "a052c50c02c9255d997b53dfc790aa14ea313380748aeac3bea39cce55b1ac32",
       "review_flags": []
     },
     {
@@ -898,8 +898,8 @@
       "output": "structured MCP tool/resource responses",
       "side_effects": "plan and apply remain separate; mutates report.md only on explicit hrs_apply",
       "word_pipeline_role": "delegates",
-      "bytes": 26912,
-      "sha256": "88e055317d72d747aa9383f499a30caa0b284d376ef077d3b0fb083413808d30",
+      "bytes": 28157,
+      "sha256": "19b7ac14bffb1951df9ee2094aeccab93b774d5f56eed981f7c2f8bf69b83ce5",
       "review_flags": []
     },
     {
@@ -1013,8 +1013,8 @@
       "output": "hrs-agent-read-v1 stdout JSON",
       "side_effects": "read-only; no project writes or HTTP RPC",
       "word_pipeline_role": "primary",
-      "bytes": 9453,
-      "sha256": "4be7f63a901433015d790d048d118b7cfb4651777808c5108459b346ff594e9f",
+      "bytes": 11669,
+      "sha256": "7094ee1a746faf4ce4c496d77c3711ab36b1fda83cc13cef17b85688f2850597",
       "review_flags": []
     },
     {
@@ -1132,8 +1132,8 @@
       "output": "verified offline HTML or rendered PDF",
       "side_effects": "spawns local browser only during explicit PDF render",
       "word_pipeline_role": "not-semantic",
-      "bytes": 13611,
-      "sha256": "f8e7c396298c939dcf6c8251969321b0b3c818f17b5d130ee2213156f9f7992d",
+      "bytes": 13804,
+      "sha256": "7f42b3ddff00debd99c02f1af4ee8f1b883325b9346b05b184ead1fb8cb5b69d",
       "review_flags": []
     },
     {
@@ -1307,8 +1307,8 @@
       "output": "JSON API / binary resources",
       "side_effects": "reads/writes projects and drafts",
       "word_pipeline_role": "do-not-import",
-      "bytes": 61812,
-      "sha256": "a6d6bfee4413b8574da7c0abc47caa8f50d4a6ad3084661c2c661ba58ff57352",
+      "bytes": 61588,
+      "sha256": "b8c536477b064bf1c94da4f8041d3ef028364d92133ce6c7df5459599e1360d2",
       "review_flags": []
     },
     {
@@ -1343,8 +1343,8 @@
       "output": "DOCX and existing Bridge provenance",
       "side_effects": "explicit output and local preference writes",
       "word_pipeline_role": "delegates",
-      "bytes": 25318,
-      "sha256": "5f744b1dfa17d7757a5cc3c3343d2cb2a491ce7f52d7704cedd87a45386cb853",
+      "bytes": 25835,
+      "sha256": "8521817d64e9b77e4433bbffd62cf9c34a0319f0d4c965bf277f8ba17f22c59b",
       "review_flags": []
     },
     {
@@ -1359,8 +1359,8 @@
       "output": "Word export UI requests",
       "side_effects": "explicit user actions only",
       "word_pipeline_role": "never-source-of-truth",
-      "bytes": 13669,
-      "sha256": "ee8e9442e4df0bde978da20e52acbbf9a39bd13467f42790fbebd67ed55d1995",
+      "bytes": 13536,
+      "sha256": "1ecc5f3387442b09f5e477e7a3cd25efa72b0fda874be14abcd11689569a85cf",
       "review_flags": []
     },
     {
@@ -1395,8 +1395,8 @@
       "output": "explicit native import requests",
       "side_effects": "no parser or model client",
       "word_pipeline_role": "never-source-of-truth",
-      "bytes": 7431,
-      "sha256": "096411e2f3e23de6610ebbc98da42244b3ad7328c36c9d67f47977b658b336fe",
+      "bytes": 7355,
+      "sha256": "2cef7df72adc756964c97a5e649ef60dea981a81dc517d633778183e427640bb",
       "review_flags": []
     },
     {
@@ -1520,8 +1520,8 @@
       "output": "server and browser window",
       "side_effects": "service lifecycle",
       "word_pipeline_role": "exclude",
-      "bytes": 22798,
-      "sha256": "5156860e26d0ad1805238800984cfd5c3041b7cbb80abef293649deded255d22",
+      "bytes": 25547,
+      "sha256": "8c2e95ec40e38431f3a6f577d984905499c16b46fc2efe9d4bec1cfe2f255c83",
       "review_flags": []
     },
     {
@@ -1590,8 +1590,8 @@
       "output": "visual preview and UI events",
       "side_effects": "modifies editor state via explicit action",
       "word_pipeline_role": "never-source-of-truth",
-      "bytes": 72980,
-      "sha256": "b6f9392bb37208a3f48a38404909e3e2effcb87e5e714b6d4e661b46245f3f9c",
+      "bytes": 73071,
+      "sha256": "a8bb886ce9fe912e87661bfd10a11a95b463bdf729457116ad0548df7c672836",
       "review_flags": []
     },
     {
@@ -1702,8 +1702,8 @@
       "output": "validated edit or cancel",
       "side_effects": "shared source transaction",
       "word_pipeline_role": "never-source-of-truth",
-      "bytes": 18535,
-      "sha256": "a4735781370f06049d757aae483e25160c1a7b11ce7cc9ab96ab276c561896ca",
+      "bytes": 18602,
+      "sha256": "414adb70753461e46806c8550e12b97a19077c8a4f52291061a744c24dd0f398",
       "review_flags": []
     },
     {
@@ -1718,8 +1718,8 @@
       "output": "synchronized editor selection or single-block Markdown update",
       "side_effects": "DOM and explicit source edit",
       "word_pipeline_role": "never-source-of-truth",
-      "bytes": 36547,
-      "sha256": "f52a70add55b12b72bd6c743ba827e0067f386c717510102fdb1dfe155ec0cbe",
+      "bytes": 36673,
+      "sha256": "c02b0fce45abf33c19c8c2294b245cee96ef0458af279cb9c27ef798db5f5d31",
       "review_flags": []
     },
     {
@@ -1874,8 +1874,8 @@
       "output": "source selection / commands",
       "side_effects": "explicit clipboard and source edit",
       "word_pipeline_role": "exclude",
-      "bytes": 4366,
-      "sha256": "9c04b5e68992171dcfeb03101300db1e531299e50eeef3120bc65704b7090bf5",
+      "bytes": 4626,
+      "sha256": "1f3635eeee42b9c4f96464ee0b725a8748b245906fcd832c1b2a93a244f2708a",
       "review_flags": []
     },
     {

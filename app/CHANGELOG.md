@@ -1,5 +1,30 @@
 # HRS 发行说明
 
+## v2.12.0 R3
+
+- 复用运行中的编辑器前核对实例、版本和应用清单。发现不同构建时保留原窗口，支持指定独立数据目录或显式复用。`hrs info` 补充运行环境诊断，便携命令行默认指向本包。
+- Word 组件缺失时说明如何选择匹配的组件。章节读取未命中时回显实际查询条件，批次与单目标混用的提示补齐 `section_index`。
+- 发行时对照本地 GitHub 标签计划、Python 分发、配方、公开源码和便携包，支持离线 pip 实装核验。
+
+## v2.12.0 R2
+
+- PDF 打印进程固定启动时的实验配置，解决本机 Chrome for Testing 152 无头打印超时。验收时页面、打印和 Word 对照程序共用指定浏览器。
+- 章节读取、单处与批次计划及提交复核共用路径、标题 ID 和受快照约束的章节序号。歧义保留原候选路径并补充行号、ID 和序号。块序号与章节序号分开。
+- 更新便携入口、AI 技能和帮助，列明快速检查、完整检查及各类导出的依赖。
+
+## v2.12.0 R1
+
+- **Agent 单节只读读取 (`get-section`)**：A0 只读接口（`hrs read get-section <project> --section ...`）与 STDIO MCP 工具 `hrs_read` 新增 `get-section` 动作，按标题路径直接返回单节 Markdown `source` / `body`、UTF-16 范围与节内对象 ID（重名返回 `AMBIGUOUS_SECTION` 及候选完整路径），避免长报告读取整文件。
+- **便携包命令行入口 (`hrs.cmd`)**：Windows 浏览器便携包根目录新增 `hrs.cmd`，将命令行与 MCP 参数直接转发至包内 `runtime\python.exe -X utf8 -B app\cli.py`，零额外环境配置即可复用内置 Python 与基础 Word 组件。MCP 保持纯 Python 零浏览器边界，导出由编辑器或已配置驱动的 HTML、Word 命令执行。
+- **专供 AI 技能与接口文档同步**：补齐 `app/agent_skill/hrs-report/SKILL.md`、`references/syntax_and_workflows.md`、`WORD_IR_HANDOFF.json`、`WORD_COMPILER_HANDOFF.md`、`source_format_v1.md` 与 `app/README.md` 中的 `get-section`、`table-patch`、`unreferenced_objects`、便携 `hrs.cmd` / `HRS_MCP_ALLOWED_ROOTS`、跨平台计划路径、工程摘要与 GFM 单元格规则，并消除旧 `alt` 必填与“A0 七种查询”过时表述。
+- **帮助文档前置下载、安装与开源仓库入口**：`USER_GUIDE.md`（及离线 `help.html` / `USER_GUIDE.html`）首页新增「下载、安装与开源仓库」章节（参照 GitHub 主页说明 GitHub 仓库、Releases、PyPI、Issues、Windows 便携包与 pip 安装及 Chrome 131+ 基线），补齐「AI / Agent 协同写作」小节并同步 `USER_GUIDE_START_HERE.md`。
+- **主力测试平台**：移除 `test_pf1310_math_browser.py` 与 `test_pf139_profiles_browser.py` 的系统 Chrome 硬编码回退，并在本机独立 Chrome 152 上完成非 PDF 浏览器验收（对外兼容基线继续保持 Chrome 131+）。
+
+## v2.11.0 R6
+
+- 修复分屏预览双击图题、组图子图题、表题或表格单元格进入就地编辑后，点击文本框并按 `Backspace` / `Delete` / `Ctrl+X` 触发整块对象删除的问题：进入就地编辑时主动清除块级对象选态，并在捕获阶段放行预览编辑控件内按键；非编辑态单击对象后按 `Delete` 仍可删除。
+- 优化长文稿编辑时的预览刷新性能：`render()` 合并 DOM 写阶段并移除写阶段内重复的目录高亮测算；整块复用扩展至含行内公式、交叉引用、脚注或普通链接的未变标题、正文／列表／引用／公式块及普通管道表，提交时同步重绑公式 ID 与引用记录，目标变更时自动失效刷新。
+
 ## v2.11.0 R5
 
 - 桌面离线 HTML 将章节与图表公式分成独立滚动列表，阅读控件与两栏标题留在视口内。翻页分别定位，手动浏览目录或打开下拉框保持位置。工作台矮窗口只在目录列表内定位。保留 2.11.0 R4 阅读器指纹。

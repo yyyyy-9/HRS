@@ -18,7 +18,9 @@ def main():
  parser=argparse.ArgumentParser();parser.add_argument('--probe',action='store_true');args=parser.parse_args()
  fixture=json.loads((SOURCE_ROOT/'tests/fixtures/pf1310_article_math.json').read_text(encoding='utf8'))
  out=artifact_directory(__file__,'HRS_MATH_EVIDENCE',prefix='hrs-math-evidence-')
- browser=os.environ.get('CHROMIUM_PATH',r'C:/Program Files/Google/Chrome/Application/chrome.exe')
+ browser=os.environ.get('CHROMIUM_PATH','')
+ if not browser or not Path(browser).is_file():
+  raise RuntimeError('Browser checks require CHROMIUM_PATH pointing to an installed Chromium executable')
  started=time.perf_counter()
  with tempfile.TemporaryDirectory(prefix='hrs-math-') as d:
   root=Path(d);project=root/'article-math';project.mkdir();(project/'assets').mkdir()

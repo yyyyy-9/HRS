@@ -46,16 +46,19 @@ def resource_snapshot(folder,resources):
         result[resource]=sha(data)
     return result
 
-def _resolve_single_edit(text,ir,expected,replacement,*,object_id=None,index=None,section=None,operation='replace'):
+def _resolve_single_edit(text,ir,expected,replacement,*,object_id=None,index=None,section=None,section_index=None,operation='replace'):
     if operation=='table-patch' and isinstance(replacement,dict):
         replacement=json.dumps(replacement,ensure_ascii=False)
     if not isinstance(replacement,str) or len(replacement.encode('utf8'))>10*1024*1024:
         raise BlockCommandError('Replacement must be UTF-8 text up to 10 MiB')
-    if sum(value is not None for value in (object_id,index,section))!=1:
-        raise BlockCommandError('Select one stable ID, snapshot-local index or section path')
-    if section is not None:
-        from section_operations import locate,edit
-        a,b,formatted=edit(text,locate(ir,section),replacement,operation)
+    if sum(value is not None for value in (object_id,index,section,section_index)) != 1:
+        raise BlockCommandError('Select one ID, block index, section path or section index')
+    if section is not None or section_index is not None or operation in ('append','prepend','replace-body'):
+        if index is not None:
+            raise BlockCommandError('Use section_index for a section, not a block index')
+        from section_operations import locate, edit
+        target = locate(ir, section, section_id=object_id, section_index=section_index, expected_sha256=expected)
+        a,b,formatted = edit(text,target,replacement,operation)
     else:
         found=project(ir,'get' if object_id is not None else 'get-block',object_id=object_id,block_index=index,expected_sha256=expected)
         if not found.get('found'):raise BlockCommandError(found['lookupStatus'])
@@ -68,7 +71,12 @@ def _resolve_single_edit(text,ir,expected,replacement,*,object_id=None,index=Non
             formatted=apply_table_patch(block,replacement,newline=newline)
         elif operation=='replace':formatted=replacement
         else:raise BlockCommandError('Unsupported candidate operation')
-    return a,b,formatted,{'id':object_id,'index':index,**({'section':section} if section is not None else {}),'offset_unit':'utf16','start':a,'end':b}
+    meta = {'id':object_id, 'index':index, 'offset_unit':'utf16', 'start':a, 'end':b}
+    if section is not None:
+        meta['section'] = section
+    if section_index is not None:
+        meta['section_index'] = section_index
+    return a,b,formatted,meta
 
 def _verify_table_boundaries(ir, expected):
     """A patch must still own exactly its table after parsing the surrounding document."""
@@ -79,13 +87,13 @@ def _verify_table_boundaries(ir, expected):
         raise BlockCommandError('表格修改改变了 Markdown 块的边界，请保留相邻段落之间的空行')
 
 
-def plan(source,expected,replacement,*,object_id=None,index=None,section=None,operation='replace'):
+def plan(source,expected,replacement,*,object_id=None,index=None,section=None,section_index=None,operation='replace'):
     source=source_path(source);raw=source.read_bytes();text=raw.decode('utf8')
     if not expected:raise BlockCommandError('MISSING_SNAPSHOT_PRECONDITION')
     if expected!=sha(raw):raise BlockCommandError('STALE_SNAPSHOT')
     ir=analyze(text,assets=source.parent/'assets')
     original_replacement=json.dumps(replacement,ensure_ascii=False) if (operation=='table-patch' and isinstance(replacement,dict)) else replacement
-    a,b,replacement,target_meta=_resolve_single_edit(text,ir,expected,original_replacement,object_id=object_id,index=index,section=section,operation=operation)
+    a,b,replacement,target_meta=_resolve_single_edit(text,ir,expected,original_replacement,object_id=object_id,index=index,section=section,section_index=section_index,operation=operation)
     utf16=text.encode('utf-16-le');prefix=utf16[:a*2].decode('utf-16-le');suffix=utf16[b*2:].decode('utf-16-le')
     candidate=(prefix+replacement+suffix).encode('utf8')
     if len(candidate)>10*1024*1024:raise BlockCommandError('Candidate exceeds the existing 10 MiB source limit')
@@ -124,8 +132,11 @@ def plan_batch(source,expected,operations):
             rep=json.dumps(rep,ensure_ascii=False)
         if bidx is not None and (isinstance(bidx,bool) or not isinstance(bidx,int)):
             raise BlockCommandError(f'Operation #{idx} index must be an integer')
-        a,b,formatted,tmeta=_resolve_single_edit(text,ir,expected,rep,object_id=oid,index=bidx,section=sec,operation=op)
-        normalized_ops.append({'id':oid,'index':bidx,'section':sec,'operation':op,'text':rep})
+        a,b,formatted,tmeta=_resolve_single_edit(text,ir,expected,rep,object_id=oid,index=bidx,section=sec,section_index=item.get('section_index'),operation=op)
+        normalized = {'id':oid, 'index':bidx, 'section':sec, 'operation':op, 'text':rep}
+        if 'section_index' in tmeta:
+            normalized['section_index'] = tmeta['section_index']
+        normalized_ops.append(normalized)
         resolved.append({'order':idx,'a':a,'b':b,'formatted':formatted,'operation':op,'target':tmeta})
     sorted_edits=sorted(resolved,key=lambda e:(e['a'],e['b'],e['order']))
     for prev,curr in zip(sorted_edits,sorted_edits[1:]):
@@ -213,7 +224,7 @@ def apply_plan(plan_path,expected_plan_sha256):
             verified,rebuilt=plan_batch(source,data['source_sha256'],batch_ops)
         else:
             target=data['target'];operation=data['operation'].removeprefix('dry-run:')
-            verified,rebuilt=plan(source,data['source_sha256'],replacement.decode('utf8'),object_id=target['id'],index=target['index'],section=target.get('section'),operation=operation)
+            verified,rebuilt=plan(source,data['source_sha256'],replacement.decode('utf8'),object_id=target['id'],index=target['index'],section=target.get('section'),section_index=target.get('section_index'),operation=operation)
         if data.get('asset_hashes')!=verified['asset_hashes']:raise BlockCommandError('ASSET_CHANGED: referenced resources changed after planning')
         if any(data.get(key)!=value for key,value in verified.items()) or rebuilt!=candidate:
             raise BlockCommandError('PLAN_SCOPE_CHANGED: candidate is not the declared block edit')
@@ -231,11 +242,12 @@ def main(argv=None):
     p=sub.add_parser('plan');p.add_argument('source',type=Path)
     target=p.add_mutually_exclusive_group(required=False)
     target.add_argument('--id');target.add_argument('--index',type=int);target.add_argument('--section',action='append',help='Exact heading title; repeat for a parent/child path')
+    target.add_argument('--section-index',type=int,help='Section ordinal from read sections on this snapshot')
     p.add_argument('--expect-sha256',required=True)
     text_src=p.add_mutually_exclusive_group(required=False)
     text_src.add_argument('--text-file',type=Path,help='UTF-8 replacement text file for single edit')
     text_src.add_argument('--stdin',action='store_true',help='Read UTF-8 replacement text from stdin for single edit')
-    text_src.add_argument('--ops-file',type=Path,help='JSON file listing batch operations [{id|index|section, operation, text}, ...]')
+    text_src.add_argument('--ops-file',type=Path,help='JSON file listing batch operations [{id|index|section|section_index, operation, text}, ...]')
     text_src.add_argument('--ops-stdin',action='store_true',help='Read batch operations JSON from stdin')
     p.add_argument('--operation',choices=('replace','insert-before','insert-after','append','prepend','replace-body','table-patch'),default='replace')
     p.add_argument('--output',type=Path,required=True)
@@ -243,16 +255,16 @@ def main(argv=None):
     args=parser.parse_args(argv)
     try:
         if args.command=='plan':
-            has_single_target=any(v is not None for v in (args.id,args.index,args.section))
+            has_single_target=any(v is not None for v in (args.id,args.index,args.section,args.section_index))
             if args.ops_file or args.ops_stdin:
-                if has_single_target:raise BlockCommandError('Cannot combine --ops-file/--ops-stdin with --id/--index/--section')
+                if has_single_target:raise BlockCommandError('Cannot combine --ops-file/--ops-stdin with single-target selectors')
                 ops_raw=args.ops_file.read_bytes().decode('utf8') if args.ops_file else sys.stdin.buffer.read().decode('utf8')
                 result,candidate=plan_batch(args.source,args.expect_sha256,json.loads(ops_raw))
             else:
-                if not has_single_target:raise BlockCommandError('Specify --id, --index, or --section (or use --ops-file/--ops-stdin for batch)')
+                if not has_single_target:raise BlockCommandError('Specify --id, --index, --section or --section-index (or use --ops-file/--ops-stdin for batch)')
                 if not args.text_file and not args.stdin:raise BlockCommandError('Specify --text-file or --stdin')
                 rep_text=args.text_file.read_bytes().decode('utf8') if args.text_file else sys.stdin.buffer.read().decode('utf8')
-                result,candidate=plan(args.source,args.expect_sha256,rep_text,object_id=args.id,index=args.index,section=args.section,operation=args.operation)
+                result,candidate=plan(args.source,args.expect_sha256,rep_text,object_id=args.id,index=args.index,section=args.section,section_index=args.section_index,operation=args.operation)
             result=write_plan(args.output,result,candidate)
         else:result=apply_plan(args.plan,args.expect_plan_sha256)
         print(json.dumps(result,ensure_ascii=False));return 0

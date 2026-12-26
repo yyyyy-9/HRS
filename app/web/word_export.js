@@ -15,7 +15,7 @@ async function open({api,modal,toast,getRequest,validate=async()=>{},onExportNot
  const controls=()=>[pickTemplate,pickRuntime,pickFormula,useDefault,setDefault,notesMode,keepEmphasis,inlineMath,filename,document.querySelector('#modal-ok'),document.querySelector('#modal-cancel'),document.querySelector('#modal-close')];
  function sync(){
   templateField.value=options.template||'尚未配置默认母模板';
-  runState.textContent=options.available?'基础 Word 导出已就绪':'基础 Word 组件缺失，请使用完整便携版或选择当前配套组件。';
+  runState.textContent=options.available?'基础 Word 导出已就绪':options.setup_hint;
   runState.dataset.ready=String(!!options.available);
   formulaState.textContent=options.formula_available?'原生公式转换已就绪。':'未配置 Pandoc，公式将以原始 TeX 文字导出。';
   document.querySelector('#modal-ok').disabled=busy||picking;
@@ -80,7 +80,7 @@ async function open({api,modal,toast,getRequest,validate=async()=>{},onExportNot
    queueMicrotask(sync);
   },onOk:async()=>{
    if(busy||picking)return false;
-   if(!options.available){status.textContent='请先选择当前 Word 基础组件，或使用包含该组件的完整便携版。';return false;}
+   if(!options.available){status.textContent=options.setup_hint;return false;}
    busy=true;controls().forEach(e=>e.disabled=true);status.textContent='正在检查工程输出要求…';
    let jobToken=null;
    try{

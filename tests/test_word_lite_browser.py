@@ -178,7 +178,7 @@ class WordLite(ManualService):
         cli_out=self.project.parent/'cli.docx';app=Path(studio.__file__).parent
         bootstrap='import runpy,sys;sys.path.insert(0,'+repr(str(rt['bridge']))+');runpy.run_module("hrs_bridge",run_name="__main__")'
         command=[str(env/'python-bridge/python.exe'),'-X','utf8','-B','-c',bootstrap,'--hrs-root',str(app),'--wps-root',str(rt['wps']),
-                 '--node',str(env/'node/node.exe'),'--browser',str(env/'browser/chrome-win/chrome.exe'),'to-docx',str(cli_source),'--out',str(cli_out)]
+                 '--node',str(env/'node/node.exe'),'--browser',os.environ['CHROMIUM_PATH'],'to-docx',str(cli_source),'--out',str(cli_out)]
         done=subprocess.run(command,capture_output=True,text=True,encoding='utf8',timeout=90)
         self.assertEqual(done.returncode,0,done.stderr)
         cli=Document(cli_out)

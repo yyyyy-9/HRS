@@ -28,7 +28,9 @@ def main():
         server=StudioServer(('127.0.0.1',0),project,folder/'workspace');server.RequestHandlerClass=Quiet
         server.portable_lifecycle=WindowSessions('profile-test',enabled=False)
         worker=threading.Thread(target=server.serve_forever,daemon=True);worker.start()
-        browser=os.environ.get('CHROMIUM_PATH',r'C:\Program Files\Google\Chrome\Application\chrome.exe')
+        browser=os.environ.get('CHROMIUM_PATH','')
+        if not browser or not Path(browser).is_file():
+            raise RuntimeError('Browser checks require CHROMIUM_PATH pointing to an installed Chromium executable')
         try:
             with sync_playwright() as p:
                 client=p.chromium.launch(executable_path=browser,headless=True)

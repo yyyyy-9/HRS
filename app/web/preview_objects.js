@@ -127,7 +127,7 @@ function referenceChoices(model){
  }
  return root.ReportReferences.referenceLabels(choices,map);
 }
-function create({state,freshID,rangeOf,apply,mathRecords,references,resolve,documentModel,notify,schedule,advanced}){
+function create({state,freshID,rangeOf,apply,mathRecords,references,resolve,documentModel,notify,schedule,advanced,clearSelection}){
  let active=null;
  // Blur can commit just before a toolbar click on the same (still old) DOM.
  // Keep the verified replacement separate from the rendered block's source.
@@ -174,7 +174,7 @@ function create({state,freshID,rangeOf,apply,mathRecords,references,resolve,docu
     stored=reparsed.model.rows[s.row]?.[s.col]?.text??value.trim();
    }
    s.cell.dataset.cellRaw=stored;s.host.textContent=stored;
-   s.block._pipeModel=null;s.block._sourceRaw=next;
+   s.block._pipeModel=null;delete s.block._mathSignature;s.block._sourceRaw=next;
    s.block._sourceDocument=state.md;s.block.dataset.end=String(range.start+next.length);
   }
   // A previous edit's render may have been deferred while we held focus.
@@ -182,6 +182,7 @@ function create({state,freshID,rangeOf,apply,mathRecords,references,resolve,docu
   return true;
  }
  function start(block,host,kind,source,options={}){
+  clearSelection?.();
   const ui=document.createElement('span');ui.className='hrs-inline-edit hrs-inline-'+kind;
   ui.contentEditable='false';ui.setAttribute('role','group');ui.setAttribute('aria-label',options.label||'就地编辑');
   const s={...source,block,host,kind,ui,session:state.session,source:state.md,raw:block._sourceRaw,

@@ -444,11 +444,9 @@ def _word_browser_driver(node, bridge):
 def discover_word_bridge(browser_override=None) -> dict:
     from cli import user_data_root
     from host_services import pick_browser
-    from word_export import WordExport, runtime_paths
+    from word_export import WORD_SETUP_HINT, WordExport, runtime_paths
 
-    portable = (APP.parent / 'runtime/python.exe').is_file()
-    data_root = APP.parent if portable and not os.environ.get('HRS_DATA_DIR') else user_data_root()
-    exporter = WordExport(APP, data_root / 'data/projects')
+    exporter = WordExport(APP, user_data_root() / 'data/projects')
     explicit = os.environ.get('HRS_WORD_SUPPORT') or os.environ.get('HRS_WORD_BUNDLE')
     rt = None
     error = None
@@ -470,6 +468,7 @@ def discover_word_bridge(browser_override=None) -> dict:
                 browser_requirements=['Node.js', 'playwright-core', 'Chrome/Chromium/Edge'])
     if rt is None:
         info['error'] = error or 'Select a matching Word component with HRS_WORD_SUPPORT'
+        info['setup_hint'] = WORD_SETUP_HINT + ' 命令行可设置 HRS_WORD_SUPPORT 指向该目录。'
         return info
     try:
         config = json.loads((rt['wps'] / 'config.json').read_text('utf-8-sig'))

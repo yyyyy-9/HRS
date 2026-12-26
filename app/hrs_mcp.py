@@ -82,7 +82,7 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         'name': 'hrs_read',
-        'description': 'Read-only structural inspection of an HRS project or report.md (`summary`, `sections`, `outline`, `objects`, `references`, `diagnostics`, `get`, `get-block`).',
+        'description': 'Read-only structural inspection of an HRS project or report.md (`summary`, `sections`, `get-section`, `outline`, `objects`, `references`, `diagnostics`, `get`, `get-block`). For get-section choose exactly one of section, id or section_index. Return only that subtree.',
         'annotations': {'readOnlyHint': True},
         'inputSchema': {
             'type': 'object',
@@ -90,12 +90,18 @@ TOOLS: list[dict[str, Any]] = [
                 'source': {'type': 'string', 'description': 'HRS project folder or report.md path'},
                 'action': {
                     'type': 'string',
-                    'enum': ['summary', 'sections', 'outline', 'objects', 'references', 'diagnostics', 'get', 'get-block'],
+                    'enum': ['summary', 'sections', 'get-section', 'outline', 'objects', 'references', 'diagnostics', 'get', 'get-block'],
                     'default': 'summary',
                 },
-                'id': {'type': 'string', 'description': 'Required when action="get"'},
+                'id': {'type': 'string', 'description': 'Stable ID for get or heading ID for get-section'},
                 'index': {'type': 'integer', 'description': 'Required when action="get-block"'},
-                'expect_sha256': {'type': 'string', 'description': 'snapshot.text_utf8_sha256 required when action="get-block"'},
+                'expect_sha256': {'type': 'string', 'description': 'snapshot.text_utf8_sha256 required with index or section_index'},
+                'section': {
+                    'type': 'array',
+                    'items': {'type': 'string'},
+                    'description': 'Exact heading path (e.g. ["实验结果"] or ["实验","温控"]) for get-section',
+                },
+                'section_index': {'type': 'integer', 'minimum': 0, 'description': 'Zero-based ordinal from sections, requires expect_sha256'},
                 'check_assets': {'type': 'boolean', 'default': True},
             },
             'required': ['source'],
@@ -155,8 +161,9 @@ TOOLS: list[dict[str, Any]] = [
             'properties': {
                 'source': {'type': 'string', 'description': 'HRS project folder or report.md'},
                 'expect_sha256': {'type': 'string', 'description': 'Current snapshot.file_sha256 of report.md'},
-                'output': {'type': 'string', 'description': 'New path for plan JSON (e.g. /tmp/edit_01.plan.json)'},
-                'id': {'type': 'string', 'description': 'Single-edit target stable object ID'},
+                'output': {'type': 'string', 'description': 'New .json path in a writable temp/scratch folder (e.g. <temp>/edit_01.plan.json)'},
+                'id': {'type': 'string', 'description': 'Stable object ID. For append, prepend or replace-body, use a heading ID.'},
+                'section_index': {'type': 'integer', 'minimum': 0, 'description': 'Zero-based section ordinal on the expected snapshot'},
                 'index': {'type': 'integer', 'description': 'Single-edit target block index'},
                 'section': {
                     'type': 'array',
@@ -172,12 +179,13 @@ TOOLS: list[dict[str, Any]] = [
                 'patch': {'type': 'object', 'description': 'Structured JSON patch object for operation="table-patch" ({set_cells, append_rows, delete_rows, caption})'},
                 'operations': {
                     'type': 'array',
-                    'description': 'Atomic multi-operation batch: list of {id|index|section, operation, text|patch}',
+                    'description': 'Atomic multi-operation batch: list of {id|index|section|section_index, operation, text|patch}',
                     'items': {
                         'type': 'object',
                         'properties': {
                             'id': {'type': 'string'},
                             'index': {'type': 'integer'},
+                            'section_index': {'type': 'integer', 'minimum': 0},
                             'section': {'type': 'array', 'items': {'type': 'string'}},
                             'operation': {
                                 'type': 'string',
@@ -311,6 +319,8 @@ def dispatch_tool(name: str, arguments: dict[str, Any] | None) -> tuple[dict[str
                 object_id=args.get('id'),
                 block_index=args.get('index'),
                 expected_sha256=args.get('expect_sha256'),
+                section_path=args.get('section'),
+                section_index=args.get('section_index'),
             )
             is_err = not (res.get('ok') and res.get('found', True))
             return res, is_err
@@ -343,8 +353,8 @@ def dispatch_tool(name: str, arguments: dict[str, Any] | None) -> tuple[dict[str
             if output.suffix.lower() != '.json':
                 raise ValueError('hrs_plan `output` path must end with .json')
             if args.get('operations') is not None:
-                if any(args.get(k) is not None for k in ('id', 'index', 'section', 'text', 'patch')):
-                    raise ValueError('Provide either `operations` (batch) or single-target (`id`/`index`/`section` + `text`/`patch`), not both')
+                if any(args.get(k) is not None for k in ('id', 'index', 'section', 'section_index', 'text', 'patch')):
+                    raise ValueError('Provide either `operations` (batch) or single-target (`id`/`index`/`section`/`section_index` + `text`/`patch`), not both')
                 planned, candidate = plan_batch(src, expected, args['operations'])
             else:
                 op = args.get('operation', 'replace')
@@ -358,6 +368,7 @@ def dispatch_tool(name: str, arguments: dict[str, Any] | None) -> tuple[dict[str
                     object_id=args.get('id'),
                     index=args.get('index'),
                     section=args.get('section'),
+                    section_index=args.get('section_index'),
                     operation=op,
                 )
             return write_plan(output, planned, candidate), False
@@ -412,10 +423,11 @@ def handle_rpc_message(msg: dict[str, Any]) -> dict[str, Any] | None:
                     'version': rel['python_version'],
                 },
                 'instructions': (
-                    'HTML Report Studio (HRS) local report workspace server. '
-                    'Inspect projects with hrs_read / hrs_schema, ingest images with hrs_asset_add, '
-                    'plan edits via hrs_plan (dry-run), apply reviewed plans via hrs_apply, '
-                    'and check source and assets via hrs_check_fast.'
+                    'HTML Report Studio (HRS) local pure-Python workspace server. '
+                    'Inspect projects with hrs_read (use sections + get-section on long reports) / hrs_schema, '
+                    'ingest images with hrs_asset_add, plan edits via hrs_plan (dry-run; supports table-patch), '
+                    'apply reviewed plans via hrs_apply, and check source and assets via hrs_check_fast. '
+                    'Export in the editor. Optional HTML and Word CLI export require extra drivers. PDF export is editor-only.'
                 ),
             },
         }

@@ -184,12 +184,14 @@
       "diagnostics",
       "outline",
       "get-block",
-      "sections"
+      "sections",
+      "get-section"
     ],
     "mutation": "Read-only by design; controlled writes use the separate explicit block_cli plan/apply interface.",
     "snapshot": "file_sha256 / text_utf8_sha256",
     "compile_gate": "sourceContractValid is structural only; safeToCompile=false and preflight.complete=false. Use hrs check --fast for source and asset feedback. Use the full hrs check for Word preflight readiness.",
     "anonymous_block_precondition": "get-block requires --expect-sha256 matching snapshot.text_utf8_sha256; anonymous indices are snapshot-local, not stable IDs",
+    "section_reader": "Lookup failures echo the requested sectionPath, id or sectionIndex. get-section takes exactly one of --section (title path), --id (unique heading) or --section-index (zero-based sections ordinal with --expect-sha256 snapshot.text_utf8_sha256). Returns exact source, body, UTF-16 span and objectIds. AMBIGUOUS_SECTION includes candidates and candidateDetails (path, line, id, index)",
     "duplicate_id": "get rejects AMBIGUOUS_ID instead of selecting a candidate"
   },
   "object_index": {
@@ -233,7 +235,7 @@
       "--ops-stdin (atomic non-overlapping batch 1..200 ops)"
     ],
     "section_selector": {
-      "argument": "--section (repeatable exact parent/child path)",
+      "argument": "--section (repeatable exact parent/child path), --id (unique heading) or --section-index (snapshot ordinal). JSON keys section, id, section_index respectively",
       "operations": [
         "append",
         "prepend",
@@ -363,7 +365,7 @@
       "capabilities"
     ],
     "capabilities_schema": "hrs-cli-capabilities-v1",
-    "delegates": "Original A0/block_cli/html_cli, fast_preflight, agent_project (init/asset/schema/skill/word), and hrs_mcp STDIO server; no model client",
+    "delegates": "Original A0/block_cli/html_cli, fast_preflight, agent_project (init/asset/schema/skill/word), and pure-Python hrs_mcp STDIO server (no model client; HTML/Word exports remain manual editor or explicit CLI actions); Windows portable ships root hrs.cmd forwarding to bundled runtime/python.exe app/cli.py",
     "optional": "check (full browser mode) and html require Playwright and a local browser; check --fast, init, asset, schema, skill, read, plan, apply, and mcp run on stdlib Python; word to-docx/from-docx/analyze-word delegate to matching hrs_bridge"
   },
   "complete_preflight": {

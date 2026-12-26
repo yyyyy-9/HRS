@@ -290,6 +290,8 @@ python report_contract.py ir 路径/完整工程/report.md --output 指定的输
 
 ### 受控块 plan/apply
 
+`hrs read get-section` 与章节编辑共用定位规则。未命中时按实际查询条件回显 `sectionPath`、`id` 或 `sectionIndex`。任选其一即可定位章节，包括可重复的 `--section` 标题路径、唯一标题 `--id`、`read sections` 返回的从零开始的 `--section-index`。短路径按完整标题逐级匹配路径末尾。歧义返回 `AMBIGUOUS_SECTION`、原 `candidates` 路径与 `candidateDetails` 的 path、line、id、index。序号查询须传 `--expect-sha256` 匹配 `snapshot.text_utf8_sha256`，生成计划始终传 `snapshot.file_sha256`。MCP 和批次 JSON 用 section、id、section_index 表示三种选择器。块序号 index 不能充当章节序号。按标题 ID 执行 replace 只替换标题块，replace-body 则替换整节正文。
+
 app/block_cli.py 在现有 IR 与 A0 精确定位上生成 hrs-block-plan-v1。单目标 plan（支持 `--text-file` 或 `--stdin`）绑定源 SHA、目标 ID、快照内索引或唯一标题路径、UTF-16 范围、替换内容、候选摘要、范围外前后缀摘要及引用资源摘要；多目标批次 plan（`--ops-file` 或 `--ops-stdin`，`operation: dry-run:batch`）在同一 `source_sha256` 快照上解析 `1..200` 条互不重叠的块或章节操作并统一校验结构契约与资源哈希（重叠或同点重复插入拒绝 `OVERLAPPING_OPERATIONS`）；候选拒绝时附带 `fix_hint` 修复提示，原稿不写。新工程初始化与受控单附件入库由独立的 `hrs init` 与 `hrs asset add` 完成，不在 `block_cli` 中混入隐式批量附件改写。
 
 apply 必须显式给出已检查计划的 SHA-256。它重新读取源文并重新定位、重建候选（批次计划同样在写锁内对全部操作重新定位与重建），检查计划、候选、范围与附件后，通过与编辑器共用的 .hrs-write.lock、.history 备份及原子保存提交 report.md。旧源、计划/候选篡改、越界候选、缺失或变化的附件、锁冲突及文件占用均失败，不用整链重试掩盖问题。CRLF、BOM、中文和非BMP字符参与快照；范围外原始字节保持。块替换、前插、后插及章节 append/prepend/replace-body 共用一次提交，不提供批量附件写入。--section 可重复指定精确父/子标题路径（不含锚点；Markdown标题文字按Python IR保留），同名且不能唯一定位时拒绝。章节范围从该标题至下一个同级或更高级标题；replace-body 保留目标标题，正文范围包含其下级标题，append 在整节末尾追加。仅新增文本统一到源换行，范围外字节不改；apply 仍只接受工程 report.md，不扩大直接 Markdown 写权限。
@@ -298,15 +300,15 @@ apply 必须显式给出已检查计划的 SHA-256。它重新读取源文并重
 
 ### 完整预检与安装命令
 
-标准安装后的hrs capabilities返回命令/副作用/可选依赖。hrs init初始化空目录工程；hrs asset list/add校验图片/SVG/PDF/EMF并存入工程assets/返回标准图块片段；hrs schema输出结构化对象模板；hrs skill show/path/export读取或导出随包hrs-report技能；hrs read ACTION SOURCE委托原A0；hrs plan .../hrs apply ...委托原块提交；hrs html export/recover ...委托原HTML引擎；hrs word status/to-docx/from-docx/analyze-word自动发现并委托配套hrs_bridge；hrs mcp启动零依赖标准库STDIO MCP服务（hrs_plan与hrs_apply保持分离）。浏览器完整预检使用hrs check PROJECT --render-profile engineering --browser BROWSER，复用页面Marked/脚注及输出策略并检查附件；无浏览器环境可使用hrs check PROJECT --fast执行纯Python结构、工程标题、脚注配对、未转义美元金额及附件预检（返回 hrs-output-preflight-v1、engine=HRS/Python-Fast 及 fix_hint）。快检结果读取 fast_check_passed，完整工程预检结果读取 word_compile_ready；失败非零退出，源不写。未传--fast且未安装Playwright/未提供本机浏览器时明确失败，不安装依赖或退回成“检查通过”。
+标准安装后的hrs capabilities返回命令/副作用/可选依赖；Windows便携包根目录的hrs.cmd将参数转发至自带runtime/python.exe与app/cli.py。hrs init初始化空目录工程；hrs asset list/add校验图片/SVG/PDF/EMF并存入工程assets/返回标准图块片段；hrs schema输出结构化对象模板；hrs skill show/path/export读取或导出随包hrs-report技能；hrs read ACTION SOURCE委托原A0（支持get-section单节只读）；hrs plan .../hrs apply ...委托原块提交（支持table-patch）；hrs html export/recover ...委托原HTML引擎；hrs word status/to-docx/from-docx/analyze-word自动发现并委托配套hrs_bridge；hrs mcp启动纯Python零依赖标准库STDIO MCP服务（hrs_plan与hrs_apply保持分离，HTML/Word导出保持手动界面或显式CLI）。浏览器完整预检使用hrs check PROJECT --render-profile engineering --browser BROWSER，复用页面Marked/脚注及输出策略并检查附件；无浏览器环境可使用hrs check PROJECT --fast执行纯Python结构、工程标题、脚注配对、未转义美元金额及附件预检（返回 hrs-output-preflight-v1、engine=HRS/Python-Fast 及 fix_hint）。快检结果读取 fast_check_passed，完整工程预检结果读取 word_compile_ready；失败非零退出，源不写。未传--fast且未安装Playwright/未提供本机浏览器时明确失败，不安装依赖或退回成“检查通过”。
 
 HTTP /api/validate仅Python源码契约，返回source_contract_valid、preflight.complete=false及保守valid=false/safeToCompile=false。A0相应字段为sourceContractValid。完整页面入口为ReportStudioProgrammatic.check({renderProfile,renderOptions,expectSourceSha256})，仅programmatic=1暴露，返回完整文本检查，互斥/快照约束沿原open/export。页面文本检查本身不扫描磁盘附件，CLI另做附件快照；任何预检都不等于Word装配/Office页面验收。旧客户应迁移结构门槛或调用完整check，不再将旧safeToCompile作为完整检查。
 
 ### Agent A0 只读接口
 
-`agent_readonly.py` 提供 `summary/objects/get/references/diagnostics/outline/get-block/sections` 八种动作，只向 stdout 输出 JSON，不写项目、不开 HTTP RPC、不运行文稿代码。`sourceContractValid` 为结构入场条件；IR 错误或不支持字段使其为 false，不等于工程专业参数或 DOCX 验证。
+`agent_readonly.py` 提供 `summary/objects/get/references/diagnostics/outline/get-block/sections/get-section` 九种动作，只向 stdout 输出 JSON，不写项目、不开 HTTP RPC、不运行文稿代码。`sourceContractValid` 为结构入场条件；IR 错误或不支持字段使其为 false，不等于工程专业参数或 DOCX 验证。
 
-`outline` 返回快照内临时序号、UTF-16 范围、标题文字/图表题注及摘要；`sections` 返回层级标题路径 `path`、正文起止 UTF-16 范围 `bodyStart/end` 及节内包含的稳定对象 `objectIds`。`get-block --index N` 必须带 `--expect-sha256`，与当前 `snapshot.text_utf8_sha256` 一致；否则为 `MISSING_SNAPSHOT_PRECONDITION/STALE_SNAPSHOT`。匿名序号不是稳定身份，重排后重新查询。`get --id` 只对唯一 ID 返回 `FOUND`；重复 ID 返回 `AMBIGUOUS_ID`、`found:false`，不能任选第一项。
+`outline` 返回快照内临时序号、UTF-16 范围、标题文字/图表题注及摘要；`sections` 返回层级标题路径 `path`、正文起止 UTF-16 范围 `bodyStart/end` 及节内包含的稳定对象 `objectIds`；`get-section --section` 按标题路径返回单节原文 `source`、正文 `body`、UTF-16 范围与 `objectIds`，同名歧义返回 `AMBIGUOUS_SECTION` 及候选完整路径。`get-block --index N` 必须带 `--expect-sha256`，与当前 `snapshot.text_utf8_sha256` 一致；否则为 `MISSING_SNAPSHOT_PRECONDITION/STALE_SNAPSHOT`。匿名序号不是稳定身份，重排后重新查询。`get --id` 只对唯一 ID 返回 `FOUND`；重复 ID 返回 `AMBIGUOUS_ID`、`found:false`，不能任选第一项。
 
 ### 本地浏览器程序化导出入口
 

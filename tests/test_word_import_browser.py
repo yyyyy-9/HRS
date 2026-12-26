@@ -269,7 +269,10 @@ class WordImport(ManualService):
         with patch.object(self.server.word_export,'runtime',return_value=None):
             self.page.locator('#menu-open>summary').click();self.page.locator('#btn-import-word').click();self.page.locator('#modal-ok').click()
             self.assertTrue(self.page.locator('#modal-layer').is_visible())
-            self.assertIn('请先选择',self.page.locator('#word-import-runtime-state').inner_text())
+            hint=self.page.locator('#word-import-runtime-state').inner_text()
+            self.assertIn('word_support',hint)
+            self.assertIn('CPython 3.13',hint)
+            self.assertTrue(self.page.locator('#word-import-runtime').is_enabled())
             self.page.locator('#modal-cancel').click()
         self.assertFalse(self.server.word_import.jobs);self.assertEqual(self.input.read_bytes(),self.original)
 

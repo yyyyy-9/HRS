@@ -124,9 +124,9 @@ function attach(container,{locate,move,editable=()=>true,onError,preview=null,sc
   if(open)collapsed.delete(item.section.key);else collapsed.add(item.section.key);
   item.children.hidden=!open;item.toggle.setAttribute('aria-expanded',String(open));item.toggle.textContent=open?'▾':'▸';
  }
- function show(){
+ function show(sync=true){
   for(const row of rows.values())if(row.hasChildren)disclose(row,!collapsed.has(row.section.key));
-  syncActive();
+  if(sync)syncActive();
  }
  levels.onchange=()=>{
   collapsed.clear();const depth=levels.value==='all'?6:+levels.value;
@@ -142,7 +142,7 @@ function attach(container,{locate,move,editable=()=>true,onError,preview=null,sc
    const previous=[...rows.values()];rows=new Map();headingStarts=[];
    entries.forEach((entry,i)=>{const item=previous[i];item.heading=entry.heading;item.section=entry.section;update(item);rows.set(item.section.start,item);headingStarts.push(item.section.start);});
    if(clickedStart!==null&&!rows.has(clickedStart))clickedStart=null;
-   syncActive();
+   if(context.syncActive!==false)syncActive();
    return;
   }
   signature=nextSignature;rows=new Map();headingStarts=[];activeAnchor=null;activeStart=null;revealedStart=null;
@@ -191,7 +191,7 @@ function attach(container,{locate,move,editable=()=>true,onError,preview=null,sc
    stack.push(item);
   }
   for(const item of rows.values())if(!item.hasChildren){item.toggle.hidden=true;item.children.hidden=true;}
-  container.replaceChildren(list);show();
+  container.replaceChildren(list);show(context.syncActive!==false);
  }
  function update(item){
   const {heading,section}=item;

@@ -10,7 +10,7 @@ function create(ctx){
  const objects=root.ReportPreviewObjects.create({state,freshID,rangeOf:ctx.currentBlockRange,apply:ctx.applySourceChanges,
   mathRecords:ctx.getMathRecords,references:ctx.getReferenceRecords,documentModel:ctx.documentModel,
   resolve:(record)=>ctx.rebaseDisplayedRange(record.source??ctx.getPositionMap().source,record,record.raw),
-  notify:ctx.toast,schedule:()=>{if(ctx.getPositionMap()?.source!==state.md)ctx.scheduleRender();},advanced:openFull});
+  notify:ctx.toast,schedule:()=>{if(ctx.getPositionMap()?.source!==state.md)ctx.scheduleRender();},advanced:openFull,clearSelection:()=>sourceActions?.clear()});
  function run(action){
   try{Promise.resolve(action()).catch(err=>ctx.toast(err.message));}catch(err){ctx.toast(err.message);}
  }
@@ -133,6 +133,7 @@ function create(ctx){
   target=target||block.querySelector('[data-block-editor]');if(!target)return;
   try{ctx.currentBlockRange(block);}catch(e){ctx.toast(e.message);ctx.scheduleRender();return;}
   if((objects.active()||state.visualFocused&&state.visualTarget!==target)&&!commitFocusedVisual())return;
+  sourceActions?.clear();
   const selection=window.getSelection(),saved=focus&&selection?.rangeCount&&target.contains(selection.anchorNode)&&target.contains(selection.focusNode)?selection.getRangeAt(0).cloneRange():null;
   state.visualFocused=block;state.visualTarget=target;state.selectedBlock=block;target.contentEditable='true';
   if(focus){target.focus({preventScroll:true});if(saved){selection.removeAllRanges();selection.addRange(saved);}}
@@ -160,6 +161,7 @@ function create(ctx){
   const newRaw=item?block._sourceRaw.slice(0,item.start-range.start)+text+block._sourceRaw.slice(item.end-range.start):prefix+text+suffix;
   state.visualPending=false;
   if(newRaw!==block._sourceRaw){
+   delete block._mathSignature;
    const edit=root.SourceMap.changedRange(block._sourceRaw,newRaw);
    ctx.applySourceChanges({from:range.start+edit.start,to:range.start+edit.oldEnd,insert:newRaw.slice(edit.start,edit.end)},undefined,typing?'visual-typing:'+block.id:'visual');
    if(item){
@@ -308,6 +310,7 @@ function create(ctx){
  function openFull(target){
   const block=target.closest('.doc-block');
   if(!block||!commitFocusedVisual())return;
+  sourceActions?.clear();
   if(target.closest('[data-xref-raw]'))return ctx.editReference(target.closest('[data-xref-raw]'));
   const math=target.closest('.markdown-math');
   if(math){

@@ -26,7 +26,7 @@ def main():
   worker=threading.Thread(target=server.serve_forever,daemon=True);worker.start()
   try:
    with sync_playwright() as p:
-    browser=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH',r'C:/Program Files/Google/Chrome/Application/chrome.exe'),headless=True)
+    browser=p.chromium.launch(executable_path=os.environ['CHROMIUM_PATH'],headless=True)
     context=browser.new_context(viewport={'width':1920,'height':1080},permissions=['clipboard-read','clipboard-write'])
     page=context.new_page();page.set_default_timeout(15000)
     page.on('requestfailed',lambda r:print('REQUEST_FAILED',r.url,r.failure,flush=True))

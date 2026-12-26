@@ -59,8 +59,12 @@ function attach(editor,{copy,replace,onError}={}){
   if(command){try{current();}catch{clear();return;}event.preventDefault();event.stopPropagation();action(command);}
   else clear();
  }
+ const isPreviewInput=target=>{
+  const el=target?.nodeType===1?target:target?.parentElement;
+  return !!el&&(el.isContentEditable||!!el.closest('input,textarea,select,math-field,[contenteditable="true"],.hrs-inline-edit'));
+ };
  host.addEventListener('keydown',keydown,true);
- document.addEventListener('keydown',event=>{if(surface&&surface.contains(event.target))keydown(event);},true);
+ document.addEventListener('keydown',event=>{if(surface&&surface.contains(event.target)&&!isPreviewInput(event.target))keydown(event);},true);
  document.addEventListener('mousedown',event=>{if(!menu.contains(event.target)&&!host.contains(event.target)&&!surface?.contains(event.target))clear();},true);
  editor.view.dom.addEventListener('input',clear);window.addEventListener('blur',clear);
  return {clear,selectRange,showMenu};

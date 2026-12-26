@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import argparse
 from datetime import datetime, timezone
-import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
@@ -47,7 +46,7 @@ from project_workspace import (
     pick_project_parent,
 )
 from reading_pack import ReadPackManager
-from release_info import SOURCE_SPEC, load_release
+from release_info import SOURCE_SPEC, runtime_identity
 from render_profile import (
     new_options,
     normalize as normalize_profile,
@@ -68,15 +67,7 @@ from word_export import WordExport
 from word_import import WordImport
 
 HERE = Path(__file__).resolve().parent
-APP_MANIFEST_SHA256 = (
-    hashlib.sha256((HERE / 'MANIFEST.json').read_bytes()).hexdigest()
-    if (HERE / 'MANIFEST.json').is_file()
-    else None
-)
-_identity = load_release()
-VERSION = _identity['version']
-PACKAGE_REVISION = _identity['package_revision']
-RELEASE = _identity['release']
+VERSION, PACKAGE_REVISION, RELEASE, APP_MANIFEST_SHA256 = runtime_identity()
 WEB = HERE / 'web'
 WEB_RESOLVED = WEB.resolve()
 DOCS_RESOLVED = (HERE / 'docs').resolve()

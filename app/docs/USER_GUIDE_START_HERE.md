@@ -1,5 +1,6 @@
 # 第一次打开？从这里开始
 
+- **下载、安装与开源仓库：** [GitHub 主页](https://github.com/yyyyy-9/HRS) · [Releases 下载](https://github.com/yyyyy-9/HRS/releases) · [PyPI (`hrstudio`)](https://pypi.org/project/hrstudio/) · 离线详述见[使用手册](USER_GUIDE.html)。
 - **学习当前用法：** [使用手册](USER_GUIDE.html)，软件顶部也有“❔ 使用说明”。
 - **查看版本变化：** [更新记录](CHANGELOG_READABLE.html)。
 - **理解程序组成：** [模块说明](MODULE_OVERVIEW.html)。

@@ -449,3 +449,64 @@ class R5Editor(ManualService):
             if nl=='\r\n':self.assertNotIn('\n',body.replace(nl,''))
             p.locator('#btn-undo').click()
             self.assertEqual(value(p),raw)
+
+    def test_15_inline_object_edit_backspace_and_cut_keep_object(self):
+        """HRS-PREVIEW-BACKSPACE-DELETE-01: Backspace/Delete/Ctrl+X in inline object editors must edit text, not delete the whole object."""
+        from PIL import Image
+        for name,color in [('cap-a.png','steelblue'),('cap-b.png','seagreen')]:
+            Image.new('RGB',(80,50),color).save(self.project/'assets'/name)
+        fig={'schema':'report-figure-v1','id':'fig-cap','caption':'图2 示例图说明','kind':'image','src':'assets/cap-a.png','alt':'图2 示例图'}
+        raw=(
+            '# 题注退格\n\n'
+            +fence('report-figure',fig)+'\n'
+            +'| 项 | 值 |\n| --- | --- |\n| 123 | 456 |\n\n: 表题 {#tbl-cap}\n\n'
+            +'::: {#fig-grp layout-ncol=2}\n\n![图3 子图甲](assets/cap-a.png)\n\n![子图乙](assets/cap-b.png)\n\n组图题\n\n:::\n'
+        )
+        p=self.page
+        source(p,raw)
+        p.wait_for_selector('#preview-content figcaption')
+        # 1) Double-click figure caption, click inside textarea before '示例图说明', press Backspace 3x.
+        p.locator('#preview-content .report-figure-wrap:not(.report-image-group) figcaption').dblclick()
+        ta=p.locator('#preview-content .report-figure-wrap:not(.report-image-group) textarea.inline-caption-field')
+        ta.wait_for()
+        self.assertEqual(p.locator('#preview-content .doc-block.preview-object-selected').count(),0)
+        ta.click()
+        ta.evaluate('el=>el.setSelectionRange(3,3)')
+        for _ in range(3):p.keyboard.press('Backspace')
+        p.keyboard.press('Enter')
+        p.wait_for_function("()=>document.querySelector('#markdown').sourceEditor.value.includes('\"示例图说明\"')&&!document.querySelector('#preview-content .report-figure-wrap:not(.report-image-group) figcaption').textContent.includes('图2')")
+        self.assertIn('fig-cap',value(p))
+        # 2) Ctrl+X inside caption textarea cuts selected text, never the whole figure.
+        p.locator('#preview-content .report-figure-wrap:not(.report-image-group) figcaption').dblclick()
+        ta=p.locator('#preview-content .report-figure-wrap:not(.report-image-group) textarea.inline-caption-field')
+        ta.wait_for()
+        ta.evaluate('el=>el.setSelectionRange(0,2)')
+        p.keyboard.press('Control+x')
+        p.keyboard.press('Enter')
+        p.wait_for_function("()=>document.querySelector('#markdown').sourceEditor.value.includes('\"图说明\"')")
+        self.assertIn('fig-cap',value(p))
+        # 3) Double-click pipe table cell, press Backspace immediately -> keeps table and edits cell.
+        p.locator("#preview-content td[data-cell-raw='123']").dblclick()
+        p.locator('#preview-content textarea.inline-cell-field').wait_for()
+        self.assertEqual(p.locator('#preview-content .doc-block.preview-object-selected').count(),0)
+        p.keyboard.press('Backspace')
+        p.keyboard.press('Enter')
+        p.wait_for_function("()=>document.querySelector('#markdown').sourceEditor.value.includes('| 12 | 456 |')")
+        self.assertIn('tbl-cap',value(p))
+        # 4) Double-click image-group subcaption, click and Backspace -> keeps image group.
+        p.locator('#preview-content .image-group-subcaption').first.dblclick()
+        sub=p.locator('#preview-content .image-group-subcaption textarea.inline-caption-field')
+        sub.wait_for()
+        sub.click()
+        sub.evaluate('el=>el.setSelectionRange(3,3)')
+        for _ in range(3):p.keyboard.press('Backspace')
+        p.keyboard.press('Enter')
+        p.wait_for_function("()=>document.querySelector('#markdown').sourceEditor.value.includes('![子图甲](assets/cap-a.png)')&&!document.querySelector('#preview-content .image-group-subcaption').textContent.includes('图3')")
+        self.assertIn('::: {#fig-grp layout-ncol=2}',value(p))
+        # 5) Explicit single-click object selection (not editing) + Delete still deletes the object.
+        p.locator('#preview-content .report-figure-wrap:not(.report-image-group) figcaption').click(position={'x':4,'y':4})
+        p.wait_for_function("()=>document.querySelector('.preview-object-selected')!==null")
+        p.keyboard.press('Delete')
+        p.wait_for_function("()=>!document.querySelector('#markdown').sourceEditor.value.includes('fig-cap')")
+        p.locator('#btn-undo').click()
+        p.wait_for_function("()=>document.querySelector('#markdown').sourceEditor.value.includes('fig-cap')")

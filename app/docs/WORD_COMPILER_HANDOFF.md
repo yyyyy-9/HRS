@@ -43,7 +43,7 @@ python block_cli.py plan D:\Reports\demo --section "实验报告" --section "结
 python block_cli.py apply D:\Reports\section-plan.json --expect-plan-sha256 <plan返回的SHA-256>
 ```
 
-`--section` 可重复形成精确标题路径；唯一短标题也可。操作可用 append、prepend 或 replace-body。章节正文包含其下级标题，replace-body 保留当前标题；已有 ID、数字与技术内容由提供的 Markdown 决定，不自动猜改。Agent 可在已授权任务内完成读取、生成候选、检查差异及显式提交，不要求人逐段确认。
+`get-section` 与章节操作 append、prepend、replace-body 共用定位规则。`--section` 可重复形成精确标题路径。也可用唯一的标题 `--id` 或 `--section-index`（从零开始，读取时须带 `--expect-sha256` 对应的文本快照，计划始终要求源文件摘要）。章节正文包含其下级标题，replace-body 保留当前标题；已有 ID、数字与技术内容由提供的 Markdown 决定，不自动猜改。Agent 可在已授权任务内完成读取、生成候选、检查差异及显式提交，不要求人逐段确认。
 
 保存调用须区分提交与附带事项：`/api/save`成功回执的revision对应已保存正文，可选warnings描述显示设置或旧草稿清理未完成。下一次修改使用返回的revision，不因警告拿旧摘要重试。CLI plan与HTML输出只创建新路径；失败后清理本次产物，无法清理时非零退出并返回`OUTPUT_INCOMPLETE`及`incomplete_outputs`路径。HTML恢复已交付新工程后的临时清理警告仍以ok=true返回。apply的源、候选、资源及审查摘要保护不变，旧快照不会被当作可重复提交。
 
@@ -58,7 +58,7 @@ python agent_readonly.py objects D:\Reports\demo\report.md
 python tools/audit_modules.py --check
 ```
 
-前两条校验引用附件；IR 输出是派生文件，不覆盖原 Markdown。A0 的八种读取为 `summary/objects/get/references/diagnostics/outline/get-block/sections`，输出 `hrs-agent-read-v1` JSON，不写工程、不执行文稿代码。匿名块读取必须携带同一快照的摘要，重复 ID 拒绝歧义，精确条件见[源规范第6节](../source_format_v1.md)。
+前两条校验引用附件；IR 输出是派生文件，不覆盖原 Markdown。A0 的九种读取为 `summary/objects/get/references/diagnostics/outline/get-block/sections/get-section`，输出 `hrs-agent-read-v1` JSON，不写工程、不执行文稿代码。`get-section` 按章节选择器只读返回单节正文与节内对象，匿名块读取必须携带同一快照的摘要，重复 ID 拒绝歧义，精确条件见[源规范第6节](../source_format_v1.md)。
 
 随包 `IR_EXAMPLE_SOURCE.md` / `IR_EXAMPLE.json` 是结构示例，未附四个示意附件。可直接运行的结构读取命令见同一规范第6节；不能把示例的结构读取成功当成完整附件验证成功。`sourceContractValid` 只是结构入场条件，不证明资源齐全、领域参数正确或下游编译成功。
 
@@ -66,7 +66,7 @@ python tools/audit_modules.py --check
 
 ## Agent 调用和提交边界
 
-A0八种查询保持只读；`block_cli plan`支持`--text-file`/`--stdin`单目标编辑及`--ops-file`/`--ops-stdin`同快照多块不重叠批次计划，生成绑定当前源/范围/资源的候选并附带`fix_hint`修复提示，显式`apply`必须携带已审查计划摘要并在锁内重新定位验证。旧快照、篡改计划、附件变化或文件占用明确失败，调用方不得通过整链重试覆盖原稿。`hrs init`、`hrs asset`、`hrs schema`、`hrs skill`、`hrs word`与标准库STDIO服务端`hrs mcp`复用同一底层实现，保持`plan`与`apply`分离且不引入内置模型客户端。HTML CLI export/recover只使用私有快照和新输出；?programmatic=1提供ready/open/exportHTML，拒绝并发open，不是源写入RPC。
+A0九种查询保持只读；`block_cli plan`支持`--text-file`/`--stdin`单目标编辑（含`table-patch`）及`--ops-file`/`--ops-stdin`同快照多块不重叠批次计划，生成绑定当前源/范围/资源的候选并附带`fix_hint`修复提示，显式`apply`必须携带已审查计划摘要并在锁内重新定位验证。旧快照、篡改计划、附件变化或文件占用明确失败，调用方不得通过整链重试覆盖原稿。`hrs init`、`hrs asset`、`hrs schema`、`hrs skill`、`hrs word`与纯Python标准库STDIO服务端`hrs mcp`（Windows便携包根目录通过`hrs.cmd`直接调用）复用同一底层实现，保持`plan`与`apply`分离且不引入内置模型客户端；HTML/PDF/Word导出继续由用户界面或显式CLI执行，不纳入MCP。HTML CLI export/recover只使用私有快照和新输出；?programmatic=1提供ready/open/exportHTML，拒绝并发open，不是源写入RPC。
 
 模型只读必要摘要和局部歧义，源文字/文件名/样本内指令均作为数据。Word结构/编号迁移判断继续绑定来源和候选，不能读取测试truth。成熟流程由原程序连续执行到交付/status；确定性转换API调用与AI开发、判断、验收分开，无法取得的精确计量记null/UNAVAILABLE。实际命令参数以各入口--help为准，机器集合与错误保护由test_interfaces_contract验证，测试选择见源码README_TESTS。
 

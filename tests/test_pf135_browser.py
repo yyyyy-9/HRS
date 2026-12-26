@@ -1,10 +1,9 @@
 """PF13.5 offline Chromium: one semantic object catalog, no duplicate numbering source."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-import os,shutil
+import os
 WEB=Path(__file__).resolve().parents[1]/'app/web'
-CHROMIUM=os.getenv('CHROMIUM_PATH') or shutil.which('chromium')
-assert CHROMIUM
+CHROMIUM=os.environ['CHROMIUM_PATH']
 page_html='''<!doctype html><html><body>
 <main data-hrs-reader-root="1">
   <div class="doc-block"><h2>目录计数检查</h2></div>

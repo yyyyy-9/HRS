@@ -21,6 +21,8 @@ import zipfile
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from project_workspace import is_link
 
+WORD_SETUP_HINT = ('请解压同版 Windows x64 的 Word 组件，选择 word_support 目录。'
+                   '独立组件需 CPython 3.13，也可直接使用完整便携包。')
 WORD_WORKER_TIMEOUT_SECONDS=180
 WORD_REQUEST_TIMEOUT_MS=(WORD_WORKER_TIMEOUT_SECONDS+30)*1000
 NOTICE_FILE='word-export-notices.json'
@@ -146,7 +148,7 @@ def runtime_paths(root,app=None):
             portable_python=root.parent/'runtime/python.exe'
             selected=os.environ.get('HRS_WORD_PYTHON') or (portable_python if portable_python.is_file() else None)
             if sys.version_info[:2]!=(3,13) and not selected:
-                raise ValueError('本组件用于 HRS 便携版自带的 Python 3.13；当前 Full 请使用自身配套环境')
+                raise ValueError('本组件用于 HRS 便携版自带的 Python 3.13；请使用完整便携包，或配置匹配的 HRS_WORD_PYTHON')
             python=Path(selected or sys.executable).resolve()
             if python.name.lower()=='pythonw.exe':python=python.with_name('python.exe')
             paths={'root':root,'python':python,'bridge':root/'bridge','wps':root/'wps','libs':root/'libs',
@@ -197,7 +199,7 @@ class WordExport:
         candidates=[]
         explicit=os.environ.get('HRS_WORD_SUPPORT') or os.environ.get('HRS_WORD_BUNDLE')
         if explicit:candidates.append(Path(explicit))
-        if self.settings.get('bundle'):candidates.append(Path(self.settings['bundle']))
+        if isinstance(self.settings.get('bundle'), str) and self.settings['bundle']:candidates.append(Path(self.settings['bundle']))
         candidates.append(self.app.parent/'word_support')
         for parent in self.app.parents:
             if (parent/'projects/hrs-wps-bridge').is_dir():candidates.append(parent)
@@ -209,11 +211,17 @@ class WordExport:
             except (ValueError,OSError,KeyError,TypeError):continue
         return None
 
+    def component_info(self, rt):
+        # File discovery only. The optional CLI driver probe belongs to word status.
+        return {'available': bool(rt), 'bundle': str(rt['root']) if rt else None,
+                'runtime_kind': rt['kind'] if rt else None,
+                'formula_available': bool(self.pandoc(rt)), 'setup_hint': None if rt else WORD_SETUP_HINT}
+
     def pandoc(self,rt):
         choices=[os.environ.get('HRS_WORD_PANDOC'),self.settings.get('pandoc'),
                  self.app.parent/'word_formula/pandoc.exe',rt.get('pandoc') if rt else None]
         for value in choices:
-            if value and Path(value).is_file():return Path(value).resolve()
+            if isinstance(value, (str, Path)) and value and Path(value).is_file():return Path(value).resolve()
         return None
 
     def select_formula(self,path):
@@ -234,11 +242,10 @@ class WordExport:
                 default=str(rt['wps']/config.get('template','templates/target_template.docx'))
             managed=self.settings.get('default_template',{}).get('path')
             if not selected and managed and not Path(managed).is_file():missing=True
-            return {'available':bool(rt),'bundle':str(rt['root']) if rt else None,
+            return {**self.component_info(rt),
                     'template':selected or managed or default,'template_choice':'saved' if selected else 'managed' if managed else 'default',
                     'template_missing':missing,'default_template':default,
                     'managed_default_template':managed,'word_options':self.settings.get('word_options',{'notes_mode':'footnotes','preserve_emphasis':False,'inline_math_mode':'native'}),
-                    'runtime_kind':rt['kind'] if rt else None,'formula_available':bool(self.pandoc(rt)),
                     'request_timeout_ms':WORD_REQUEST_TIMEOUT_MS}
 
     def select_bundle(self,root):

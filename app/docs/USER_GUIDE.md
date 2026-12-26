@@ -1,12 +1,51 @@
 # HTML Report Studio 使用手册
 
-**适用版本：以本包 release.json 为准；历次差异见更新记录。**
+**适用版本：以本包 release.json 为准；历次差异见[更新记录](CHANGELOG_READABLE.md)。**
 
-左侧写 Markdown，右侧看排版；插入图表、公式和流程图，保存为工程并导出可以直接分享的 HTML。本文按实际操作查阅，历次版本变化见[更新记录](CHANGELOG_READABLE.md)。
+HRS（HTML Report Studio）是本地运行的 Markdown 技术文档工作台，面向自由笔记和工程报告。左侧写 Markdown，右侧看排版；支持章节/图表/公式自动编号、稳定引用、组图、增强表格、完整 Mermaid、离线 HTML 导出与回编，以及基于母模板的 Word 导出。文稿与图片保存在你自己的目录；自有代码、文档与合成示例采用 GPL-3.0-or-later，署名 yyyyy-9。
+
+## 下载、安装与开源仓库
+
+本手册离线内嵌于软件中，无需联网即可阅读；如需下载新版、查看源码或反馈问题，可访问公开仓库与分发频道：
+
+- **GitHub 主页**：[https://github.com/yyyyy-9/HRS](https://github.com/yyyyy-9/HRS)
+- **发行包下载（Releases）**：[https://github.com/yyyyy-9/HRS/releases](https://github.com/yyyyy-9/HRS/releases)
+- **Python 包（PyPI）**：[https://pypi.org/project/hrstudio/](https://pypi.org/project/hrstudio/)
+- **问题反馈（Issues）**：[https://github.com/yyyyy-9/HRS/issues](https://github.com/yyyyy-9/HRS/issues)（提交前请准备可公开的最小示例）
+
+### 方式一：Windows 浏览器便携包（推荐）
+
+从 [GitHub Releases](https://github.com/yyyyy-9/HRS/releases) 下载对应版本的 Windows 浏览器便携包（`ChromeFirst_Win64_Portable.zip`），完整解压到自己有读写权限的新目录，双击 **`启动编辑器.vbs`** 即可运行。
+
+- 自带匹配的 Python 运行时与基础 Word 组件，无需额外安装 Python、Node 或 Office；原生 Word 公式可按需配置 Pandoc。
+- 使用本机浏览器渲染（优先 Chrome，找不到时回退 Edge）。编辑器工作台与本地 PDF 面向 **Chrome 131+**，导出的单文件离线 HTML 保持渐进增强。
+- 便携包根目录附带 **`hrs.cmd`**，供脚本或 AI Agent 直接调用 CLI / MCP，自动复用随包 Python 与基础 Word 组件。
+- 桌面宿主源码同样包含在开源仓库中，当前预构建发行以浏览器便携包为主。
+
+### 方式二：标准 Python 安装（pip / CLI / MCP）
+
+在 **Python 3.12 及以上** 环境中，可直接从 PyPI 安装，或下载 Release 对应的 `.whl`／在源码目录执行 `python -m pip install .`：
+
+```powershell
+python -m pip install --upgrade hrstudio
+hrs
+```
+
+分发名为 `hrstudio`，启动命令为 `hrs`，Python 模块名为 `html_report_studio`。标准包使用本机 Python 和浏览器，Word 组件可另行下载独立组件包并在导出窗口选择。应用资源与用户数据分离，本地服务只监听 `127.0.0.1`。
+
+### 升级后如何核对版本和组件
+
+`hrs --version` 显示命令所在的版本。`hrs info` 同时显示 Python、浏览器、数据目录、Word 组件及运行中服务的版本。便携包可在解压目录运行 `.\hrs.cmd info`，默认与双击启动器使用同一目录。
+
+同一数据目录中若已有不同版本或不同应用清单的服务，新命令会保留原窗口并停止本次启动。请先保存旧稿并退出旧版，再启动新版。也可在 Windows 中运行 `hrs start --data-dir ".\HRS-独立"` 使用另一目录，或用 `hrs start --reuse-running` 明确打开已有服务。独立目录有自己的最近记录和草稿。同一工程请只在一个窗口写入。
+
+标准 Python 安装需要另配 Word 组件。在 Windows x64 上下载同一发行版的 Word 组件并解压，在 Word 导入或导出窗口选择 `word_support` 目录。独立组件需 CPython 3.13，也可以直接使用完整便携包。命令行可设置 `HRS_WORD_SUPPORT` 指向该目录。`hrs info` 只检查组件文件，命令行实际导出条件请用 `hrs word status` 核对。
+
+如需将格式母模板的样式应用到带封面、目录和页眉的 DOCX，可使用仓库及发行附带的独立 **模板样式工具**（`template-tool`）。
 
 ## 先看这一页：五分钟完成第一份报告
 
-1. 解压 **Windows 完整便携版**到一个自己有权限的文件夹。桌面版双击 `HRS.exe`；浏览器版双击 `启动编辑器.vbs`。
+1. 解压 **Windows 浏览器便携包**到一个自己有权限的文件夹，双击 **`启动编辑器.vbs`**（通过 pip 安装的用户在终端运行 `hrs`）。
 2. 点 **「＋ 新建」**，选择适合的报告模板，然后在左侧写标题和正文，右侧会同步预览。
 3. 用工具栏 **「▧ 图片」** 加图片，或用 **「▦ 表格」** 做数据表格。图题、表题不用自己写“图 1、表 1”。
 4. 正文需要引用图表或块公式时，点 **「↗ 引用」**，按题注、表头或公式内容选择。章节用引用右侧 **「▾ → 章节引用」**，按标题路径选择。
@@ -707,6 +746,16 @@ D:\Work\光学实验报告\
 **担心丢稿？** 看到“草稿已备份”以后也请按 Ctrl+S 正式保存，重要工程定期复制整个项目文件夹。
 
 **想导出 Word？** 使用“导出 Word beta”，调用已有独立Bridge/WPS模板链。自由笔记先进入临时工程预览；公式按需配置Pandoc，错误由检查明确报告，不能用HTML改扩展名代替原生DOCX。
+
+## AI / Agent 协同写作（CLI、MCP 与内置技能）
+
+HRS 以 UTF-8 `report.md`、`assets/` 与 `meta.json` 为唯一真源，同时提供命令行工具、零依赖本地 STDIO MCP 服务与内置 `hrs-report` 技能文档，方便将 Codex、Claude Code、Antigravity、Cursor 等 AI 助手接入工程报告撰写与局部修订。
+
+- **命令行入口**：Python 安装环境直接运行 `hrs <子命令>`；Windows 便携包无需另外安装 Python，直接在便携目录运行 `hrs.cmd <子命令>`（例如 `hrs.cmd capabilities`、`hrs.cmd read sections <工程目录>`、`hrs.cmd read get-section <工程目录> --section "实验结果"`、`hrs.cmd check <工程目录> --fast`）。
+- **同名小节**　先用 `hrs read sections <工程目录>` 查看层级与行号。若两个标题连父路径都相同，请核对 `candidateDetails`。已有唯一标题 ID 时用 `hrs read get-section <工程目录> --id sec-result`。无 ID 时用 `--section-index 2 --expect-sha256 <本次快照的 text_utf8_sha256>`，序号从 0 开始。源稿更新后需重新查询。章节序号和块序号分别使用 `--section-index` 和 `--index`。
+- **内置专供 AI 技能**：运行 `hrs skill show` 查看完整写作与接口规范，或用 `hrs skill export --output <技能目录>` 导出 `hrs-report` 技能包供 AI 助手加载。
+- **本地 STDIO MCP（`hrs mcp`）**：纯 Python、零外部依赖，提供项目初始化、按节/对象只读查询（含 `get-section`）、图片安全入库、纯 Python 快速检查（`hrs_check_fast`）、单处及批次 `hrs_plan`（含 `table-patch` 局部改表）与显式核对摘要后的 `hrs_apply`。`hrs_plan`（只读预演）与 `hrs_apply`（加锁备份并提交）严格分离，也可通过环境变量 `HRS_MCP_ALLOWED_ROOTS` 限制可访问目录。
+- **人机协同与导出边界**：便携包可直接使用读取、计划、提交、MCP 和 `check --fast`。在编辑器中可导出 HTML、PDF 和 Word。MCP 不执行导出。PDF 请从编辑器导出。命令行完整检查和 HTML 导出／回读另需 Python Playwright 与本机浏览器。命令行导出 Word 前用 `hrs word status` 检查 `available`，还需浏览器驱动，仅有 `native_available` 表示组件可加载。如果编辑器正打开该工程，AI 通过 `hrs apply` 写回后顶部会提示 **「外部已更新 · 对照」**，可逐行查看差异再决定是否重新载入，不会静默覆盖你在窗口中的未保存修改。
 
 ## 帮助文档与技术资料
 

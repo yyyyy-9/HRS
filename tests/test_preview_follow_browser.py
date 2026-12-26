@@ -203,6 +203,42 @@ class PreviewFollow(ManualService):
         self.assertEqual(item.count(),1);item.dblclick();self.page.keyboard.press('End');self.page.keyboard.insert_text('追加')
         self.assertIn('稳定列表 $m+4$。追加',value(self.page))
 
+    def test_07b_reuse_math_xref_headings_and_pipe_tables_with_invalidation(self):
+        """HRS-FRONTEND-REVIEW-01: reuse unchanged headings, math+xref paragraphs and math pipe tables while rebinding xrefs and invalidating on label changes."""
+        raw=(
+            '# 复用扩展\n\n'
+            '前文初稿。\n\n'
+            '## 甲节 {#sec-a}\n\n'
+            '含公式 $p_1+1$ 与引用 @sec:sec-a 的稳定段。\n\n'
+            '| 项 | 式 |\n| --- | --- |\n| 行1 | $t_1$ |\n\n: 表甲 {#tbl-a}\n'
+        )
+        self.free(raw)
+        self.page.wait_for_function('()=>document.querySelectorAll("#preview-content .markdown-math svg").length>=2')
+        self.page.evaluate("""()=>{
+          window.extReuse=[
+            document.querySelector('#preview-content .doc-block[data-type="heading"]:has([data-section-id="sec-a"])'),
+            [...document.querySelectorAll('#preview-content .doc-block[data-type="paragraph"]')].find(b=>b.textContent.includes('稳定段')),
+            document.querySelector('#preview-content .doc-block[data-pipe-table="1"]'),
+          ];
+        }""")
+        self.assertTrue(self.page.evaluate('extReuse.every(Boolean)'))
+        edited=raw.replace('前文初稿。','前文已改动较多字符。')
+        source(self.page,edited)
+        self.page.wait_for_function('()=>document.querySelector("#preview-content").textContent.includes("前文已改动较多字符。")')
+        self.assertTrue(self.page.evaluate('extReuse.every(b=>b.isConnected&&b._sourceDocument===document.querySelector("#markdown").sourceEditor.value)'))
+        # Reused xref link must still have a rebound referenceRecords entry for inline editing.
+        self.page.locator('#preview-content a.object-xref[data-xref-target="sec-a"]').hover()
+        self.page.locator('.hrs-ref-popover .hrs-ref-popover-edit').wait_for(state='visible')
+        self.page.locator('.hrs-ref-popover .hrs-ref-popover-edit').click()
+        select=self.page.locator('#preview-content .hrs-inline-reference select')
+        select.wait_for(state='visible')
+        select.press('Escape')
+        # Renaming heading sec-a must invalidate reuse of the paragraph referencing it.
+        renamed=edited.replace('## 甲节 {#sec-a}','## 乙节 {#sec-a}')
+        source(self.page,renamed)
+        self.page.wait_for_function('()=>document.querySelector("#preview-content a.object-xref[data-xref-target=\\"sec-a\\"]")?.textContent.includes("乙节")')
+        self.assertFalse(self.page.evaluate('extReuse[1].isConnected'))
+
     def test_08_indented_code_conversion_is_explicit_scoped_and_undoable(self):
         """INDENT-PROSE-01: change only the nominated top-level indented block."""
         code='\t正文😀。\r\n    第二行。\r\n'

@@ -112,6 +112,8 @@ class AgentFriendlyContracts(unittest.TestCase):
         self.assertEqual(rc_sk, 0)
         self.assertEqual(sk_res['name'], 'hrs-report')
         self.assertIn('hrs check', sk_res['content'])
+        self.assertIn('hrs read get-section', sk_res['content'])
+        self.assertIn('hrs.cmd', sk_res['content'])
         self.assertIn('Avoid nested lists', sk_res['content'])
         self.assertIn('references/syntax_and_workflows.md', sk_res['references'])
 
@@ -119,12 +121,69 @@ class AgentFriendlyContracts(unittest.TestCase):
         rc_exp, exp_res = self.run_cli('skill', 'export', '--output', str(export_skills))
         self.assertEqual(rc_exp, 0, exp_res)
         self.assertTrue((export_skills / 'hrs-report/SKILL.md').is_file())
-        self.assertTrue((export_skills / 'hrs-report/references/syntax_and_workflows.md').is_file())
+        ref_text = (export_skills / 'hrs-report/references/syntax_and_workflows.md').read_text('utf-8')
+        self.assertIn('table-patch', ref_text)
+        self.assertIn('get-section', ref_text)
+        self.assertIn('hrs.cmd', ref_text)
+        self.assertIn('HRS_MCP_ALLOWED_ROOTS', ref_text)
 
         rc_word, word_res = self.run_cli('word', 'status')
         self.assertEqual(rc_word, 0)
         self.assertEqual(word_res['operation'], 'word-status')
         self.assertIn('available', word_res)
+
+    def test_sibling_sections_share_read_and_plan_identity(self):
+        dup_proj = self.root / 'siblings'
+        dup_proj.mkdir()
+        # HRS-2.12-R2: sibling titles can share even their full path.
+        twins = '\ufeff# 复核😀\r\n\r\n## 读数 {#sec-a}\r\n\r\n20.5\r\n\r\n## 读数\r\n\r\n45.7\r\n'.encode()
+        target = dup_proj / 'report.md'
+        target.write_bytes(twins)
+        query = ('read', 'get-section', str(dup_proj))
+        rc, conflict = self.run_cli(*query, '--section', '复核😀', '--section', '读数')
+        self.assertNotEqual(rc, 0)
+        self.assertEqual(conflict['candidates'], [['复核😀', '读数']] * 2)
+        first, second = conflict['candidateDetails']
+        self.assertEqual((first['id'], second['line'], second['index']), ('sec-a', 7, 2))
+        rc, by_id = self.run_cli(*query, '--id', first['id'])
+        self.assertEqual((rc, by_id['section']['body']), (0, '\r\n20.5\r\n\r\n'))
+        digest = conflict['snapshot']['text_utf8_sha256']
+        rc, by_index = self.run_cli(*query, '--section-index', '2', '--expect-sha256', digest)
+        self.assertEqual((rc, by_index['section']['body']), (0, '\r\n45.7\r\n'))
+        for extra, status in [({}, 'MISSING_SNAPSHOT_PRECONDITION'),
+                              ({'expect_sha256': '0'*64}, 'STALE_SNAPSHOT'),
+                              ({'expect_sha256': digest, 'section_index': True}, 'INVALID_SECTION_INDEX'),
+                              ({'expect_sha256': digest, 'id': 'sec-a'}, 'INVALID_SECTION_SELECTOR')]:
+            result, failed = hrs_mcp.dispatch_tool('hrs_read', dict(
+                {'source': str(dup_proj), 'action': 'get-section', 'section_index': 2}, **extra))
+            self.assertTrue(failed)
+            self.assertEqual(result['lookupStatus'], status)
+            self.assertNotIn('section', result)
+        # HRS-CHANNEL-PARITY-01: failed queries identify the actual selector.
+        for selector, key, value in [({'id':'sec-none'}, 'id', 'sec-none'),
+                                     ({'section_index':999,'expect_sha256':digest}, 'sectionIndex', 999)]:
+            result, failed = hrs_mcp.dispatch_tool('hrs_read', dict(
+                source=str(dup_proj), action='get-section', **selector))
+            self.assertTrue(failed)
+            self.assertEqual(result['lookupStatus'], 'MISSING_SECTION')
+            self.assertEqual(result[key], value)
+            self.assertNotIn('sectionPath', result)
+        result, failed = hrs_mcp.dispatch_tool('hrs_plan', dict(
+            source=str(dup_proj), output=str(self.root/'mixed.json'), expect_sha256=digest,
+            operations=[], section_index=0))
+        self.assertTrue(failed)
+        self.assertIn('section_index', result['error'])
+        self.assertEqual(target.read_bytes(), twins)
+        batch = [{'id': 'sec-a', 'operation': 'replace-body', 'text': '21'},
+                 {'section_index': 2, 'operation': 'replace-body', 'text': '46\n'}]
+        plan_path = self.root / 'twins.plan.json'
+        rc, planned = self.run_cli('plan', str(dup_proj), '--ops-stdin', '--expect-sha256', sha(twins),
+                                   '--output', str(plan_path), stdin_text=json.dumps(batch))
+        self.assertEqual(rc, 0, planned)
+        self.assertEqual(target.read_bytes(), twins)
+        rc, applied = self.run_cli('apply', str(plan_path), '--expect-plan-sha256', planned['plan_sha256'])
+        self.assertEqual(rc, 0, applied)
+        self.assertEqual(target.read_bytes(), twins.replace(b'20.5', b'21').replace(b'45.7', b'46'))
 
     def test_sections_stdin_plan_and_atomic_batch_plan_apply(self):
         proj = self.root / 'batch-proj'
@@ -156,6 +215,37 @@ class AgentFriendlyContracts(unittest.TestCase):
         ])
         exp_sec = sec_res['sections'][2]
         self.assertEqual(exp_sec['objectIds'], ['tbl-one'])
+
+        # 1b. `hrs read get-section` (unique leaf, nested path, ambiguous candidates, missing, read-only)
+        rc_gs, gs_res = self.run_cli('read', 'get-section', str(proj), '--section', '实验结果')
+        self.assertEqual(rc_gs, 0, gs_res)
+        self.assertTrue(gs_res['found'])
+        self.assertEqual(gs_res['lookupStatus'], 'FOUND')
+        self.assertEqual(gs_res['section']['id'], 'sec-res')
+        self.assertEqual(gs_res['section']['objectIds'], ['tbl-one'])
+        self.assertTrue(gs_res['section']['source'].startswith('## 实验结果 {#sec-res}\r\n'))
+        self.assertIn('### 子节分析\r\n', gs_res['section']['body'])
+        self.assertIn('保留子节尾部 `$` 与 `\\`。\r\n', gs_res['section']['body'])
+        self.assertEqual(report_md.read_bytes(), initial)
+
+        rc_miss, miss_res = self.run_cli('read', 'get-section', str(proj), '--section', '不存在的节')
+        self.assertNotEqual(rc_miss, 0)
+        self.assertFalse(miss_res['found'])
+        self.assertEqual(miss_res['lookupStatus'], 'MISSING_SECTION')
+
+        dup_proj = self.root / 'dup-sec-proj'
+        dup_proj.mkdir()
+        (dup_proj / 'report.md').write_bytes(
+            '\ufeff# 报告 😀\r\n\r\n## 甲组\r\n\r\n### 结论\r\n\r\n甲结论。\r\n\r\n## 乙组\r\n\r\n### 结论\r\n\r\n乙结论。\r\n'.encode('utf-8')
+        )
+        rc_amb, amb_res = self.run_cli('read', 'get-section', str(dup_proj), '--section', '结论')
+        self.assertNotEqual(rc_amb, 0)
+        self.assertEqual(amb_res['lookupStatus'], 'AMBIGUOUS_SECTION')
+        self.assertEqual(amb_res['candidates'], [['报告 😀', '甲组', '结论'], ['报告 😀', '乙组', '结论']])
+        rc_dis, dis_res = self.run_cli('read', 'get-section', str(dup_proj), '--section', '乙组', '--section', '结论')
+        self.assertEqual(rc_dis, 0, dis_res)
+        self.assertEqual(dis_res['section']['path'], ['报告 😀', '乙组', '结论'])
+        self.assertEqual(dis_res['section']['body'], '\r\n乙结论。\r\n')
 
         # 2. Single-target `--stdin` plan + apply
         plan1 = self.root / 'p1.plan.json'
@@ -429,7 +519,16 @@ class AgentFriendlyContracts(unittest.TestCase):
             self.assertFalse(r_apply['result']['isError'], r_apply)
             self.assertIn('fig-mcp', (proj / 'report.md').read_text('utf-8'))
 
-            r_check = rpc(9, 'tools/call', {'name': 'hrs_check_fast', 'arguments': {'source': str(proj)}})
+            r_sec = rpc(9, 'tools/call', {
+                'name': 'hrs_read',
+                'arguments': {'source': str(proj), 'action': 'get-section', 'section': ['引言与问题定义']},
+            })
+            self.assertFalse(r_sec['result']['isError'], r_sec)
+            sec_data = r_sec['result']['structuredContent']['section']
+            self.assertEqual(sec_data['objectIds'], ['fig-mcp'])
+            self.assertIn('@fig:fig-mcp', sec_data['body'])
+
+            r_check = rpc(10, 'tools/call', {'name': 'hrs_check_fast', 'arguments': {'source': str(proj)}})
             self.assertFalse(r_check['result']['isError'])
             self.assertTrue(r_check['result']['structuredContent']['fast_check_passed'])
             self.assertFalse(r_check['result']['structuredContent']['word_compile_ready'])

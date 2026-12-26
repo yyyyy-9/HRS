@@ -13,6 +13,9 @@ def user_data_root():
     explicit = os.environ.get('HRS_DATA_DIR')
     if explicit:
         return Path(explicit).expanduser().resolve()
+    # Match the root passed by the Windows portable launcher, also for hrs.cmd.
+    if APP.name == 'app' and (APP.parent / 'runtime/python.exe').is_file():
+        return APP.parent
     if sys.platform == 'win32':
         parent = Path(os.environ.get('LOCALAPPDATA') or Path.home() / 'AppData/Local')
     elif sys.platform == 'darwin':
@@ -42,6 +45,28 @@ def capabilities():
     return {'schema':'hrs-cli-capabilities-v1',**load_release(),'commands':COMMANDS,
             'server_actions':['start','stop','status','info','license'],
             'model_api_client':False,'downstream_word_verification':False}
+
+
+def environment_info(root):
+    """Look up components and the actual local service without starting any workers."""
+    from host_services import pick_browser
+    from portable_host import service_status
+    from release_info import runtime_identity
+    from word_export import WordExport
+
+    info = {'python_executable': sys.executable, 'python_runtime': sys.version.split()[0],
+            'app_manifest_sha256': runtime_identity()[3], 'service': service_status(root)}
+    try:
+        info['browser'] = pick_browser()
+    except (OSError, ValueError) as exc:
+        info.update(browser=None, browser_error=str(exc))
+    exporter = WordExport(APP, root / 'data/projects')
+    rt = exporter.runtime()
+    word = exporter.component_info(rt)
+    word['component_found'] = word.pop('available')
+    word['python'] = str(rt['python']) if rt else None
+    info['word'] = word
+    return info
 
 
 def main(argv=None):
@@ -80,8 +105,11 @@ def main(argv=None):
     parser.add_argument('action', nargs='?', default='start', choices=['start', 'stop', 'status', 'info', 'license'])
     parser.add_argument('--data-dir', type=Path, default=None, help='User state root; never the installed application directory')
     parser.add_argument('--no-browser', action='store_true')
+    parser.add_argument('--reuse-running', action='store_true', help='Allow start to open a running editor of another build')
     parser.add_argument('--keep-alive', action='store_true', help='Keep the local service until an explicit hrs stop')
     args = parser.parse_args(argv)
+    if args.reuse_running and args.action != 'start':
+        parser.error('--reuse-running requires start')
     if args.action == 'license':
         print((APP / 'COPYRIGHT').read_text('utf8'))
         print((APP / 'LICENSE').read_text('utf8'))
@@ -93,10 +121,12 @@ def main(argv=None):
         rights = json.loads((APP / 'RIGHTS.json').read_text('utf8'))
         print(json.dumps({**identity, 'license': rights['own_license']['selected'],
                           'author': rights['own_license']['holder'], 'app': str(APP),
-                          'data_dir': str(root), 'bind': '127.0.0.1'}, ensure_ascii=False))
+                          'data_dir': str(root), **environment_info(root), 'bind': '127.0.0.1'}, ensure_ascii=False))
         return 0
     from portable_host import main as host_main
     command = [args.action, '--root', str(root)]
+    if args.reuse_running:
+        command.append('--reuse-running')
     if args.no_browser:
         command.append('--no-browser')
     if args.keep_alive:

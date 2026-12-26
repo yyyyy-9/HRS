@@ -356,6 +356,9 @@ def render_pdf(
         args = [
             browser,
             '--headless=new',
+            # Keep this one-shot print process deterministic (CfT 152 can
+            # hang before navigation with its field trial config enabled).
+            '--disable-field-trial-config',
             '--disable-gpu',
             '--no-first-run',
             '--no-default-browser-check',

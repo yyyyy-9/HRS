@@ -10,7 +10,7 @@ Mermaid图表使用本地Pele1.10.0完整渲染器，普通围栏、正式图形
 
 导出的单文件HTML可在左侧“配色”中切换六套主题，默认采用导出时的配色。阅读选择不改归档源稿，打印和PDF使用白色纸面。
 
-普通编辑使用同版本Win64便携包：桌面版双击 `HRS.exe`，自带渲染内核；浏览器版双击 `启动编辑器.vbs`，默认Chrome。两种形式共用同一App，均无需额外安装Python/Node。源码测试包不含Windows runtime，可作为独立桥接的 `HRS_ROOT`。三合一Full另提供离线命令和测试依赖；桌面构建及更新见源码packaging/README.md，当前使用见手册。
+普通编辑使用同版本Win64便携包：桌面版双击 `HRS.exe`，自带渲染内核；浏览器版双击 `启动编辑器.vbs`，默认Chrome；便携包根目录另提供 `hrs.cmd` 供脚本、CLI 与 AI/MCP 直接复用包内 Python 与基础 Word 组件。两种形式共用同一App，均无需额外安装Python/Node。源码测试包不含Windows runtime，可作为独立桥接的 `HRS_ROOT`。三合一Full另提供离线命令和测试依赖；桌面构建及更新见源码packaging/README.md，当前使用见手册。
 
 - [使用手册](web/help.html) / [手册 Markdown](docs/USER_GUIDE.md)：当前操作与排错。
 - [模块说明](web/MODULE_OVERVIEW.html)：当前职责与数据流。
@@ -63,7 +63,7 @@ python app/block_cli.py plan D:\Reports\demo --section "实验报告" --section 
 python app/block_cli.py apply D:\Reports\section-plan.json --expect-plan-sha256 <plan返回的SHA-256>
 ```
 
-`--section` 可重复形成精确标题路径；唯一短标题也可。操作可用 append、prepend 或 replace-body。章节正文包含其下级标题，replace-body 保留当前标题；已有 ID、数字与技术内容由提供的 Markdown 决定，不自动猜改。Agent 可在已授权任务内完成读取、生成候选、检查差异及显式提交，不要求人逐段确认。
+`get-section` 与章节操作 append、prepend、replace-body 共用定位规则。`--section` 可重复形成精确标题路径。也可用唯一的标题 `--id` 或 `--section-index`（从零开始，读取时须带 `--expect-sha256` 对应的文本快照，计划始终要求源文件摘要）。章节正文包含其下级标题，replace-body 保留当前标题；已有 ID、数字与技术内容由提供的 Markdown 决定，不自动猜改。Agent 可在已授权任务内完成读取、生成候选、检查差异及显式提交，不要求人逐段确认。
 
 ## 能力与边界
 
@@ -71,7 +71,7 @@ python app/block_cli.py apply D:\Reports\section-plan.json --expect-plan-sha256 
 
 CodeMirror Markdown 编辑、GFM/增强表、图片/组图/流程图、公式、稳定引用、快照定位、revision 冲突、保存/草稿、素材回收、HTML 与安全回编沿用原实现。安全 HTML 是显示扩展；普通 HTML 图表不自动取得工程 ID 或编号。HTML 支持范围及源码编辑方式见源规范。
 
-A0 七种查询仍只读。HRS 的 app/block_cli.py 提供显式 plan/apply，Bridge 委托同一实现；apply 重新定位并复核源、候选、资源和范围，复用编辑器备份及原子提交。未显式执行 apply 不写原工程。Word、模板和 OMML 属于独立下游，专业参数含义不由编辑器解释。唯一主标题居中仍是待考虑项。
+A0 九种查询仍只读（含 `sections` 章节索引与 `get-section` 单节原文读取）。HRS 的 app/block_cli.py 提供显式 plan/apply（含 `table-patch` 局部改表），Bridge 委托同一实现；apply 重新定位并复核源、候选、资源和范围，复用编辑器备份及原子提交。未显式执行 apply 不写原工程。MCP 服务（`hrs mcp`）保持纯 Python、零浏览器边界，HTML/Word 最终导出由界面手动或显式 CLI 执行。Word、模板和 OMML 属于独立下游，专业参数含义不由编辑器解释。唯一主标题居中仍是待考虑项。
 
 自有代码采用GPL-3.0-or-later，署名yyyyy-9；第三方许可与样本权利分别保留，见[许可范围](LICENSING.md)。
 

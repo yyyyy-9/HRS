@@ -214,7 +214,9 @@ def main():
         if not ready or not Path(environment.get('HRS_WORD_TEST_ENV','__missing__')).is_dir():
             parser.error('Native Word checks require matching HRS_WORD_SUPPORT/PYTHON (or HRS_WORD_BUNDLE) and HRS_WORD_TEST_ENV; see README_TESTS.txt')
     if args.browser:
-        environment['CHROMIUM_PATH'] = str(args.browser.resolve())
+        executable = str(args.browser.resolve())
+        # The UI driver and the service's PDF subprocess must use the same build.
+        environment.update(CHROMIUM_PATH=executable, STUDIO_BROWSER_PATH=executable)
     evidence.mkdir(parents=True, exist_ok=False)
     report=execute_plan(source,evidence,environment,plan,selection=selection,node=node,
                         browser=args.browser,label=args.label,complete='full' in selection)
